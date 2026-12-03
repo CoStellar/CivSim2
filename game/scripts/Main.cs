@@ -247,6 +247,11 @@ public partial class Main : Node2D
                 // Placing a building (2026-11-23): the free places of every hex it may go on show as slots.
                 demo = [(_playSeconds - 2, g => g.ScriptPlace("potter")), (_playSeconds - 1.5, g => g.ScriptZoom(2.2f))];
             }
+            else if (_playWindow == "PlaceRoad")
+            {
+                // 2026-12-03 (Patryk): free land beside our roads from a settlement's centre takes buildings too.
+                demo = [(_playSeconds - 2, g => g.ScriptPlace("woodcutter")), (_playSeconds - 1.5, g => g.ScriptZoom(1.1f))];
+            }
             else if (_playWindow == "TechTipArchery")
             {
                 demo = [.. demo, (_playSeconds - 3, g => g.ScriptOpen("Research")), (_playSeconds - 1.5, g => g.ScriptHoverCard("archery"))];
@@ -289,6 +294,13 @@ public partial class Main : Node2D
                     // 2026-11-24: the window of thinkers and advisors with their portraits.
                     demo = [.. demo, (_playSeconds - 1, g => g.ScriptOpen("Thinkers"))];
                 }
+            }
+            else if (_playWindow == "CaravansSwitch")
+            {
+                // 2026-12-03: ask first, then switch to sending to the other settlement: the caravan must go the new way.
+                demo = [(_playSeconds - 4.5, g => g.ScriptCaravans()), (_playSeconds - 3.8, g => g.ScriptPress("Send goods from")),
+                        (_playSeconds - 3.1, g => g.ScriptPress("Houmouwen")), (_playSeconds - 2.4, g => g.ScriptPress("Wood") ),
+                        (_playSeconds - 1.6, g => g.ScriptCaravanSend())];
             }
             else if (_playWindow == "Caravans")
             {

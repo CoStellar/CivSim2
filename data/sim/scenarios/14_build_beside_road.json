@@ -1,0 +1,15 @@
+{
+  "name": "Building beside a road",
+  "description": "A town with roads running 8 hexes out in all six directions, past its border. Buildings may stand on free land beside these roads (at most 10 hexes from the centre, decision of 2026-12-03).",
+  "seed": 56,
+  "civilizations": 2,
+  "revealMap": true,
+  "civs": [
+    { "era": "iron_age", "level": "town", "people": 60,
+      "stock": { "food": 600, "wood": 500, "stone": 300, "tools": 80 },
+      "buildings": { "farm": 2, "woodcutter": 1 },
+      "roadStar": 8,
+      "units": { "scouts": 1 } },
+    { "era": "iron_age", "level": "town", "people": 60, "stock": { "food": 400, "wood": 400 } }
+  ]
+}

@@ -33,17 +33,21 @@ public partial class PlayGame
     }
 
     /// <summary>Screenshots: presses "Send one caravan" in the open window.</summary>
-    public void ScriptCaravanSend()
+    public void ScriptCaravanSend() => ScriptPress("Send one caravan");
+
+    /// <summary>Screenshots and tests: presses the first button of the open window whose text starts so.</summary>
+    public void ScriptPress(string start)
     {
-        if (FindButton(_windowBox, "Send one caravan") is { } b)
+        if (FindButton(_windowBox, start) is { } b)
         {
             b.EmitSignal(BaseButton.SignalName.Pressed);
+            _uiTimer = 0;
         }
     }
 
     private static Button? FindButton(Node n, string text)
     {
-        if (n is Button b && b.Text == text)
+        if (n is Button b && b.Text.StartsWith(text, StringComparison.Ordinal))
         {
             return b;
         }

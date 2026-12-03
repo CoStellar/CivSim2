@@ -3325,7 +3325,7 @@
   ],
   "eraAdvanceTechs": 5,
   "roads": {
-    "comment": "Levels of roads. walkPercent: walking cost on them, of the hex's cost (capped at 150 so roads cross rough land). reach: hexes from our nearest settlement. supply: goods carriers bring to a new camp joined to our roads.",
+    "comment": "Levels of roads. walkPercent: walking cost on them, of the hex's cost (capped at 150 so roads cross rough land). reach: hexes from our nearest settlement. supply: goods carriers bring to a new camp joined to our roads. buildAlongHexes: outside our land a building may stand on free land on or beside a finished road of ours that leads from a settlement's centre, at most this many hexes from it; it belongs to that settlement. buildAlongSearch: road hexes looked at to find that settlement.",
     "levels": [
       {
         "key": "track",
@@ -3355,7 +3355,9 @@
       "wood": 60,
       "stone": 30,
       "clay": 20
-    }
+    },
+    "buildAlongHexes": 10,
+    "buildAlongSearch": 400
   },
   "seasons": {
     "comment": "Winter comes every cycleMinutes and lasts winterMinutes (no years: playability first). Work is rounded down to steps of workStepPermille. In winter every worker works at winterWorkPercent; buildings with winterPercent lose that much more (gathering and fields). Civilizations are told warnSeconds before.",

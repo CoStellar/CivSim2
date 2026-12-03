@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Text;
 using Godot;
 
@@ -110,14 +111,14 @@ internal sealed record GoodsItem(IReadOnlyList<GoodCell> Cells) : UiItem
 /// <remarks>Pic: a small picture ("layer/name") at the left of the text (2026-11-24: veteran choices).</remarks>
 internal sealed record ActItem(string Text, Action Do, string Tooltip = "", bool Enabled = true, Color? Accent = null, string? Pic = null) : UiItem
 {
-    public override string Sig => $"A{Text}|{Tooltip}|{Enabled}|{Pic}";
+    public override string Sig => $"A{Text}|{Tooltip}|{Enabled}|{Pic}|{Accent}";
 
     public override string Look => $"A{Text}|{Enabled}|{Accent}";
 
     public override bool Retip(Control node)
     {
         node.TooltipText = Tooltip;
-        return true;
+        return UiRender.SetAction(node, Do);
     }
 }
 
@@ -190,6 +191,10 @@ internal sealed record TilesItem(IReadOnlyList<TileCell> Tiles) : UiItem
         for (int i = 0; i < Tiles.Count; i++)
         {
             ((Control)node.GetChild(i)).TooltipText = Tiles[i].Tooltip;
+            if (!UiRender.SetAction((Control)node.GetChild(i), Tiles[i].Do))
+            {
+                return false;
+            }
         }
 
         return true;
@@ -247,6 +252,10 @@ internal sealed record ButtonsItem(IReadOnlyList<ActItem> Acts) : UiItem
         for (int i = 0; i < Acts.Count; i++)
         {
             ((Control)node.GetChild(i)).TooltipText = Acts[i].Tooltip;
+            if (!UiRender.SetAction((Control)node.GetChild(i), Acts[i].Do))
+            {
+                return false;
+            }
         }
 
         return true;
@@ -352,6 +361,38 @@ internal static class UiRender
 
         Sigs[key] = sigs;
         Looks[key] = looks;
+    }
+
+    // The action a button runs, kept apart from the button so a node kept on screen (only its tooltip changed) runs the new
+    // item's action (2026-12-03: the caravans window sent from the settlement chosen first, whatever was chosen after).
+    private sealed class ActionBox
+    {
+        public Action Do { get; set; } = () => { };
+    }
+
+    private static readonly ConditionalWeakTable<Control, ActionBox> Actions = [];
+
+    private static void Bind(BaseButton button, Action action, Action clicked)
+    {
+        var box = new ActionBox { Do = action };
+        Actions.AddOrUpdate(button, box);
+        button.Pressed += () =>
+        {
+            box.Do();
+            clicked();
+        };
+    }
+
+    /// <summary>Gives a button kept on screen the action of the item that replaced its own; false when it has none.</summary>
+    public static bool SetAction(Control node, Action action)
+    {
+        if (!Actions.TryGetValue(node, out ActionBox? box))
+        {
+            return false;
+        }
+
+        box.Do = action;
+        return true;
     }
 
     // The signatures of the items each box shows, by the box's instance id.
@@ -460,11 +501,8 @@ internal static class UiRender
 
             case ActItem a:
             {
-                Button b = UiKit.Button(a.Text, () =>
-                {
-                    a.Do();
-                    clicked();
-                }, a.Tooltip, a.Enabled);
+                Button b = UiKit.Button(a.Text, () => { }, a.Tooltip, a.Enabled);
+                Bind(b, a.Do, clicked);
                 b.AutowrapMode = TextServer.AutowrapMode.WordSmart;
                 UiKit.SetIcon(b, a.Pic);
                 if (a.Accent is { } accent)
@@ -504,12 +542,7 @@ internal static class UiRender
                     cap.MouseFilter = Control.MouseFilterEnum.Ignore;
                     inner.AddChild(cap);
                     button.AddChild(inner);
-                    TileCell captured = tile;
-                    button.Pressed += () =>
-                    {
-                        captured.Do();
-                        clicked();
-                    };
+                    Bind(button, tile.Do, clicked);
                     flow.AddChild(button);
                 }
 
@@ -548,12 +581,8 @@ internal static class UiRender
                 flow.AddThemeConstantOverride("v_separation", 4);
                 foreach (ActItem a in r.Acts)
                 {
-                    ActItem act = a;
-                    Button b = UiKit.Button(a.Text, () =>
-                    {
-                        act.Do();
-                        clicked();
-                    }, a.Tooltip, a.Enabled);
+                    Button b = UiKit.Button(a.Text, () => { }, a.Tooltip, a.Enabled);
+                    Bind(b, a.Do, clicked);
                     UiKit.SetIcon(b, a.Pic);
                     if (a.Accent is { } accent)
                     {

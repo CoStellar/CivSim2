@@ -454,3 +454,19 @@ Nowa gra ma wybór „Ores” w menu:
 | 5 | Pracują i zbierają tylko ludzie z domem. Ludzie ponad domy (po pożarze, po rozwiązaniu oddziału) tylko jedzą; panel osady pisze „N without a home: they do not work”, alarm mówi, jak dać im domy. Alarm „brak domów” przy limicie poziomu mówi, czego brakuje do awansu (technologia, ludzie albo dobra) | `SimGame.Recompute`, `SimGame.HomesFix` |
 | 6 | Rozbiórka budowy w toku: materiały przepadają; dymek przycisku „Tear down” o tym mówi | klient |
 
+## Budowanie za granicą przy drodze (decyzja Patryka z 2026-12-03)
+
+Budynek można postawić na wolnej ziemi poza naszymi granicami, jeśli nasza droga (albo ścieżka) prowadzi tam z centrum osady:
+heks z drogą albo sąsiad drogi, a droga ciągnie się bez przerwy do heksu obok centrum. Dzięki temu nie trzeba zakładać osady
+kilka heksów obok tylko po to, żeby sięgnąć po złoże tuż za granicą.
+
+| Zasada | Liczba | Klucz w danych |
+| --- | --- | --- |
+| Najdalej od centrum osady | 10 heksów | `roads.buildAlongHexes` (0 wyłącza zasadę) |
+| Ile heksów drogi gra sprawdza przy jednym budynku | 400 | `roads.buildAlongSearch` |
+
+- Budynek należy do osady, z której centrum wychodzi droga (gdy kilka: do najbliższej); granica się nie przesuwa. Gdy granica innej
+  cywilizacji urośnie, heks z naszym budynkiem zostaje poza nią.
+- Ziemia innej cywilizacji odpada, tak jak heks z obcym budynkiem.
+- AI na razie z tego nie korzysta (stawia budynki tylko na swojej ziemi).
+- Kod: `SimGame.HomeOf`, `SimGame.CannotBuild`, lista miejsc dla klienta `PlayHost.Places`.

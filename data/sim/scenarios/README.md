@@ -49,3 +49,6 @@ caravans to units, the blockade, guard and fighting residents, then take, sack o
 
 Peace scenario (2026-11-23, ADR 0030): `11_peace` (war from the start with a people of three settlements: the peace window,
 suggested terms, demanding a besieged settlement, the length of peace and war weariness). `03_war_bronze` tests fighting only (`noPeace`).
+
+Building beside a road (2026-12-03): `14_build_beside_road`: roads leave the town's border; free land beside them takes buildings
+(at most 10 hexes from the centre).

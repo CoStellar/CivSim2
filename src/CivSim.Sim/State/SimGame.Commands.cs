@@ -170,12 +170,15 @@ public sealed partial class SimGame
             return checkPrice && !CanAfford(payer.Stock, type.Price, 100) ? $"Not enough goods in {payer.Name}: a road costs {PriceText(type.Price)}." : null;
         }
 
-        if (OwnerAt[cell] != civ.Id)
+        int home = HomeOf(civ, cell);
+        if (home < 0)
         {
-            return "Build only on our own land.";
+            return OwnerAt[cell] >= 0 || !civ.Known[cell]
+                ? "Build only on our own land."
+                : $"Build on our own land, or beside a road of ours that leads from a settlement's centre (at most {Content.BuildAlongHexes} hexes from it).";
         }
 
-        if (Settlements[SettlementAt[cell]].Center == cell)
+        if (Settlements[home].Center == cell)
         {
             return "The settlement's centre fills this hex.";
         }
@@ -191,9 +194,9 @@ public sealed partial class SimGame
             return $"{type.Name} needs {Needs(type)}.";
         }
 
-        if (checkPrice && !CanAfford(Settlements[SettlementAt[cell]].Stock, type.Price, 100))
+        if (checkPrice && !CanAfford(Settlements[home].Stock, type.Price, 100))
         {
-            return $"Not enough goods in {Settlements[SettlementAt[cell]].Name}: {type.Name} costs {PriceText(type.Price)}.";
+            return $"Not enough goods in {Settlements[home].Name}: {type.Name} costs {PriceText(type.Price)}.";
         }
 
         return null;
@@ -440,12 +443,12 @@ public sealed partial class SimGame
             return why;
         }
 
-        if (SettlementAt[cell] is int bs and >= 0 && Settlements[bs].Besieged && Array.IndexOf(t.Groups, "road") < 0)
+        if (HomeOf(civ, cell) is int bs and >= 0 && Settlements[bs].Besieged && Array.IndexOf(t.Groups, "road") < 0)
         {
             return $"{Settlements[bs].Name} is under siege: nothing new is built there.";
         }
 
-        if (SettlementAt[cell] is int hs and >= 0 && HomesFull(Settlements[hs], t) is string full)
+        if (HomeOf(civ, cell) is int hs and >= 0 && HomesFull(Settlements[hs], t) is string full)
         {
             return full;
         }
@@ -491,7 +494,8 @@ public sealed partial class SimGame
             yield = yield * Content.GroveWoodPercent / 100;
         }
 
-        int sid = SettlementAt[cell] >= 0 && Settlements[SettlementAt[cell]].Civ == civ.Id ? SettlementAt[cell] : NearestOwn(civ, cell)!.Id;
+        int sid = SettlementAt[cell] >= 0 && Settlements[SettlementAt[cell]].Civ == civ.Id ? SettlementAt[cell]
+            : HomeOf(civ, cell) is int along and >= 0 ? along : NearestOwn(civ, cell)!.Id;
         var b = new Building
         {
             Id = Buildings.Count,
