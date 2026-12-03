@@ -1110,6 +1110,12 @@ public sealed class SimContent
     /// <summary>How far from our nearest settlement roads may be built, in hexes.</summary>
     public int RoadReach { get; init; } = 25;
 
+    /// <summary>Patryk, 2026-12-03: outside our land a building may stand beside a road of ours from a settlement's centre at most this far (roads.buildAlongHexes).</summary>
+    public int BuildAlongHexes { get; init; } = 10;
+
+    /// <summary>Road hexes looked at to find that settlement (roads.buildAlongSearch).</summary>
+    public int BuildAlongSearch { get; init; } = 400;
+
     /// <summary>Goods kept only in buildings that give room for them (horses: stables), per good.</summary>
     public bool[] LimitedGoods => _limited ??= LimitedOf();
 
@@ -2087,6 +2093,8 @@ public sealed class SimContent
             BridgeTech = root.TryProp("works", out JsonElement wb) && wb.TryProp("bridgeTech", out JsonElement bt) ? techKeys.IndexOf(bt.GetString()!) : -1,
             BridgePrice = root.TryProp("works", out JsonElement wbp) && wbp.TryProp("bridgePrice", out JsonElement bp2) ? Amounts(bp2) : new long[goods.Count],
             RoadReach = root.TryProp("roads", out JsonElement rr) ? rr.Prop("reach").GetInt32() : 25,
+            BuildAlongHexes = root.Prop("roads").Prop("buildAlongHexes").GetInt32(),
+            BuildAlongSearch = root.Prop("roads").Prop("buildAlongSearch").GetInt32(),
             RoadSupply = root.TryProp("roads", out JsonElement rs) ? Amounts(rs.Prop("supply")) : new long[goods.Count],
             Events = State.SimGame.LoadEvents(root, goods),
             TradeResearchDiscount = root.Prop("diplomacy").Prop("researchDiscountPerPartner").GetInt32(),

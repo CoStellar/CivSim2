@@ -125,8 +125,8 @@ Winter comes every 8 minutes and lasts 2: everybody works at half speed and gath
 - **Goods missing for an upgrade** come by caravan from our other settlements by themselves.
 - **Moving goods between settlements:** in a settlement's panel, "Send goods..." or "Ask for goods...". The window asks step by step: which of our settlements, which good (with how much it has), how much, then one caravan or a standing route (it keeps carrying while the source keeps enough). A "needs" alert in the panel has "Ask for ..." with the good already chosen.
 - **New settlements:** research Migration, train Settlers and send them at least 5 hexes from any other settlement, on land nobody owns. They found a camp with the goods they carry.
-- **Moving goods:** the settlement's panel offers "Bring 20 of a good" (one trip) and "Supply route" (a standing route) from the nearest settlement that has enough. Carriers walk the map, so roads make them faster.
-- **Roads:** a track and later a road (Roads & works tab) make walking faster; with Masonry they bridge rivers.
+- **Roads:** a track and later a road (Roads & works tab) make walking faster, carriers and caravans too; with Masonry they bridge rivers.
+- **Building beyond the border:** a building may stand on free land outside our borders when one of our roads (or tracks) leads there from a settlement's centre, at most 10 hexes from that centre. It belongs to that settlement; the border does not move.
 - **Ruins** left by a civilization that is gone can be taken over.
 - **Joining a settlement:** a unit standing in one of our settlements can join it ("Go home" in its panel). Soldiers can too ("Lay down arms"), but they lose their weapons, armour and supplies.
 - **Better buildings:** select a building and press "Replace with another building" in its panel, then pick the new one in the bar.

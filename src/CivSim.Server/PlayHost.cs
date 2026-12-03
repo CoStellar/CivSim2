@@ -1027,6 +1027,26 @@ public sealed partial class PlayHost : IDisposable
         _ => new UpgradeSettlementCommand(civ, m.A),
     };
 
+    // A road on the hex or next to it.
+    private bool NearRoad(int cell)
+    {
+        if (_game.RoadAt[cell] > 0)
+        {
+            return true;
+        }
+
+        HexCoord h = _game.Geo.FromIndex(cell);
+        for (int d = 0; d < 6; d++)
+        {
+            if (_game.RoadAt[_game.Geo.Index(_game.Geo.Neighbor(h, (HexDirection)d))] > 0)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private PlacesMessage Places(int civ, int type)
     {
         var cells = new List<int>();
@@ -1057,16 +1077,38 @@ public sealed partial class PlayHost : IDisposable
             }
 
             var free = new List<int>();
+            var tried = new HashSet<int>();
+            void Offer(int cell)
+            {
+                if (tried.Add(cell) && _game.CannotBuild(c, cell, t, checkPrice: false) is null)
+                {
+                    HexCoord h = _game.Geo.FromIndex(cell);
+                    cells.Add(h.Col);
+                    cells.Add(h.Row);
+                    free.Add(_game.FreeSlots(cell)); // 2026-11-23 (Patryk): the places show as slots while placing
+                }
+            }
+
             foreach (int sid in c.Settlements)
             {
                 foreach (int cell in _game.Settlements[sid].Cells)
                 {
-                    if (_game.CannotBuild(c, cell, t, checkPrice: false) is null)
+                    Offer(cell);
+                }
+            }
+
+            // 2026-12-03 (Patryk): free land beside our roads that lead from a settlement's centre.
+            int along = _game.Content.BuildAlongHexes;
+            var ring = new HexCoord[HexGlobe.RangeSize(Math.Max(1, along))];
+            foreach (int sid in c.Settlements)
+            {
+                int n = _game.Geo.Range(_game.Geo.FromIndex(_game.Settlements[sid].Center), along, ring);
+                for (int k = 0; k < n; k++)
+                {
+                    int cell = _game.Geo.Index(ring[k]);
+                    if (_game.OwnerAt[cell] < 0 && c.Known[cell] && NearRoad(cell))
                     {
-                        HexCoord h = _game.Geo.FromIndex(cell);
-                        cells.Add(h.Col);
-                        cells.Add(h.Row);
-                        free.Add(_game.FreeSlots(cell)); // 2026-11-23 (Patryk): the places show as slots while placing
+                        Offer(cell);
                     }
                 }
             }

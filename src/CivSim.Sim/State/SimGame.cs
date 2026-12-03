@@ -523,6 +523,11 @@ public sealed partial class SimGame
                 continue;
             }
 
+            if (BuildingAt[i] >= 0 && Buildings[BuildingAt[i]].Civ != s.Civ)
+            {
+                continue; // 2026-12-03: a hex with another civilization's building (built beside its road) stays out of our land
+            }
+
             OwnerAt[i] = (short)s.Civ;
             Map.Owner.Set(i, (short)s.Civ);
             SettlementAt[i] = s.Id;

@@ -314,6 +314,12 @@ d["roads"]={"comment":"Levels of roads. walkPercent: walking cost on them, of th
   "levels":[{"key":"track","name":"Track","tech":"carrying","price":{"wood":2},"seconds":2,"walkPercent":60},
             {"key":"road","name":"Road","tech":"roads","price":{"stone":3,"wood":1},"seconds":4,"walkPercent":35}],
   "reach":25,"supply":{"food":40,"wood":60,"stone":30,"clay":20}}
+# Patryk, 2026-12-03: a building may stand on free land beside a finished road of ours that leads from a settlement's centre,
+# at most buildAlongHexes from that centre; it belongs to that settlement (no need of a new camp for a deposit next to a village).
+d["roads"]["buildAlongHexes"]=10
+d["roads"]["buildAlongSearch"]=400
+if "buildAlongHexes:" not in d["roads"]["comment"]:
+    d["roads"]["comment"]+=" buildAlongHexes: outside our land a building may stand on free land on or beside a finished road of ours that leads from a settlement's centre, at most this many hexes from it; it belongs to that settlement. buildAlongSearch: road hexes looked at to find that settlement."
 d.pop("tripFoodPer10Hexes", None)
 d["survey"]={"comment":"What is known of the land (Patryk, 2026-11-19). On our own land everything is known. Beyond it, seeing a hex shows only the surface deposits; the rest is found by units that survey (units[].survey): standing still, they look at every hex within radius. rock: prospectors find stone, clay, flint and ores, each ore only from the era in eras (a civilization recognises an ore once it is in the era of the technology that works it, even before it knows the technology); ores not listed are never found in these eras. soil: surveyors find fertility and the deposits in soil.",
   "radius":3,"surface":["game","fish","horses"],"soil":["wild_grain","cattle","sheep"],

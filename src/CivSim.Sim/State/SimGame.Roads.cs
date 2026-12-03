@@ -242,4 +242,77 @@ public sealed partial class SimGame
 
         return null;
     }
+
+    // Hexes looked at while finding the settlement a road leads from (kept between calls).
+    private readonly List<int> _alongQueue = [];
+    private readonly HashSet<int> _alongSeen = [];
+
+    /// <summary>
+    /// The settlement of ours a building on this hex belongs to: the one whose land it is, or (Patryk, 2026-12-03) on free land
+    /// we know, the settlement whose centre a finished road of ours leads from to this hex or beside it, at most
+    /// <see cref="SimContent.BuildAlongHexes"/> away. −1 when there is none.
+    /// </summary>
+    public int HomeOf(Civ civ, int cell)
+    {
+        ArgumentNullException.ThrowIfNull(civ);
+        if ((uint)cell >= (uint)Geo.CellCount)
+        {
+            return -1;
+        }
+
+        if (OwnerAt[cell] == civ.Id)
+        {
+            return SettlementAt[cell];
+        }
+
+        if (OwnerAt[cell] >= 0 || !civ.Known[cell] || Content.BuildAlongHexes <= 0)
+        {
+            return -1;
+        }
+
+        Tables();
+        _alongQueue.Clear();
+        _alongSeen.Clear();
+        if (RoadAt[cell] > 0)
+        {
+            _alongQueue.Add(cell);
+            _alongSeen.Add(cell);
+        }
+
+        for (int d = 0; d < 6; d++)
+        {
+            int n = _next[(cell * 6) + d];
+            if (RoadAt[n] > 0 && _alongSeen.Add(n))
+            {
+                _alongQueue.Add(n);
+            }
+        }
+
+        int best = -1;
+        int bestFar = int.MaxValue;
+        for (int k = 0; k < _alongQueue.Count && k < Content.BuildAlongSearch; k++)
+        {
+            int road = _alongQueue[k];
+            for (int d = 0; d < 6; d++)
+            {
+                int n = _next[(road * 6) + d];
+                int sid = SettlementAt[n];
+                if (sid >= 0 && Settlements[sid].Center == n && Settlements[sid].Civ == civ.Id && !Settlements[sid].Abandoned)
+                {
+                    int far = Distance(n, cell);
+                    if (far <= Content.BuildAlongHexes && far < bestFar)
+                    {
+                        best = sid;
+                        bestFar = far;
+                    }
+                }
+                else if (RoadAt[n] > 0 && _alongSeen.Add(n))
+                {
+                    _alongQueue.Add(n);
+                }
+            }
+        }
+
+        return best;
+    }
 }

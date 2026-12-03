@@ -247,6 +247,11 @@ public partial class Main : Node2D
                 // Placing a building (2026-11-23): the free places of every hex it may go on show as slots.
                 demo = [(_playSeconds - 2, g => g.ScriptPlace("potter")), (_playSeconds - 1.5, g => g.ScriptZoom(2.2f))];
             }
+            else if (_playWindow == "PlaceRoad")
+            {
+                // 2026-12-03 (Patryk): free land beside our roads from a settlement's centre takes buildings too.
+                demo = [(_playSeconds - 2, g => g.ScriptPlace("woodcutter")), (_playSeconds - 1.5, g => g.ScriptZoom(1.1f))];
+            }
             else if (_playWindow == "TechTipArchery")
             {
                 demo = [.. demo, (_playSeconds - 3, g => g.ScriptOpen("Research")), (_playSeconds - 1.5, g => g.ScriptHoverCard("archery"))];
