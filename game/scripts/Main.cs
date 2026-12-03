@@ -290,6 +290,13 @@ public partial class Main : Node2D
                     demo = [.. demo, (_playSeconds - 1, g => g.ScriptOpen("Thinkers"))];
                 }
             }
+            else if (_playWindow == "CaravansSwitch")
+            {
+                // 2026-12-03: ask first, then switch to sending to the other settlement: the caravan must go the new way.
+                demo = [(_playSeconds - 4.5, g => g.ScriptCaravans()), (_playSeconds - 3.8, g => g.ScriptPress("Send goods from")),
+                        (_playSeconds - 3.1, g => g.ScriptPress("Houmouwen")), (_playSeconds - 2.4, g => g.ScriptPress("Wood") ),
+                        (_playSeconds - 1.6, g => g.ScriptCaravanSend())];
+            }
             else if (_playWindow == "Caravans")
             {
                 demo = [(_playSeconds - 2.5, g => g.ScriptCaravans()), (_playSeconds - 1.2, g => g.ScriptCaravanSend())];
