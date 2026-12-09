@@ -22,6 +22,36 @@ public partial class PlayGame
     private int _carAmount = 25;
     private static readonly int[] CarAmounts = [10, 25, 50, 100];
 
+    private ConfirmationDialog? _buildingSuppliesDialog;
+    private int _buildingSuppliesOfferId;
+
+    private void ShowBuildingSupplies(BuildingSuppliesOfferMessage offer)
+    {
+        _buildingSuppliesOfferId = offer.Id;
+        if (_buildingSuppliesDialog is null)
+        {
+            _buildingSuppliesDialog = new ConfirmationDialog
+            {
+                Title = "Construction supplies",
+                OkButtonText = "Send supplies",
+                Exclusive = true,
+            };
+            _buildingSuppliesDialog.Confirmed += () =>
+                _session?.Play(PlayCommandKind.SendBuildingSupplies, _buildingSuppliesOfferId);
+            AddChild(_buildingSuppliesDialog);
+        }
+
+        string loads = string.Join("\n", offer.Loads.GroupBy(load => load.From).Select(source =>
+            source.Key + ": " + string.Join(", ", source.Select(load =>
+                (load.Amount / 100m).ToString("0.##", CultureInfo.InvariantCulture) + " " + load.Good))));
+        _buildingSuppliesDialog.DialogText =
+            $"{offer.Destination} needs materials to build {offer.Building}.\n\nSend up to:\n{loads}\n\nPlace the building again once the goods arrive.";
+        if (!_buildingSuppliesDialog.Visible)
+        {
+            _buildingSuppliesDialog.PopupCentered();
+        }
+    }
+
     /// <summary>Screenshots: the caravans window of our first settlement, asking for goods.</summary>
     public void ScriptCaravans()
     {

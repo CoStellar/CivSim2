@@ -534,6 +534,9 @@ public enum PlayCommandKind
 
     /// <summary>Prospectors <c>A</c> search the ore signs one by one, nearest first.</summary>
     SearchSigns = 48,
+
+    /// <summary>Accept building supplies offer <c>A</c>. In a save, <c>A</c>, <c>Col</c> and <c>Row</c> describe the original building.</summary>
+    SendBuildingSupplies = 49,
 }
 
 /// <summary>Client → server: a command of the new game. Refusals come back as <see cref="CommandRejectedMessage"/>.</summary>
@@ -549,6 +552,21 @@ public sealed record PlayCommandMessage(
     [property: Key(7)] int C = 0,
     [property: Key(8)] int[]? Cells = null,
     [property: Key(9)] int D = 0) : IProtocolMessage;
+
+/// <summary>One line of a construction supply offer. Amounts are in hundredths of a unit.</summary>
+[MessagePackObject]
+public sealed record BuildingSupplyLine(
+    [property: Key(0)] string From,
+    [property: Key(1)] string Good,
+    [property: Key(2)] long Amount);
+
+/// <summary>Server → client: supplies available from the player's other settlements for a building.</summary>
+[MessagePackObject]
+public sealed record BuildingSuppliesOfferMessage(
+    [property: Key(0)] int Id,
+    [property: Key(1)] string Building,
+    [property: Key(2)] string Destination,
+    [property: Key(3)] IReadOnlyList<BuildingSupplyLine> Loads) : IProtocolMessage;
 
 /// <summary>Client → server: the tutorial's task list on or off for this game (kept in its saves).</summary>
 [MessagePackObject]

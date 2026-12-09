@@ -19,6 +19,7 @@ public class ProtocolSerializerTests
         yield return [new SubmitCommandMessage(2, 8, new MoveSettlementDto(3, 10, 12))];
         yield return [new SubmitCommandMessage(2, 9, new SplitSettlementDto(3, 14, 12, 40))];
         yield return [new CommandRejectedMessage(7, "Nope")];
+        yield return [new BuildingSuppliesOfferMessage(3, "Huts", "Hill", [new BuildingSupplyLine("Ford", "Wood", 1050)])];
         yield return [new EndTurnMessage(12)];
         yield return [new GameViewMessage(3, 1, [new WorldView(0, "Earth", 64, 40)], [new CivilizationView(1, "Rome", true)])];
         yield return [new GameViewMessage(4, -1, [], [], 1234, SimulationSpeed.X4, [new ChronicleEntry(4, "Speed set to X4.")])];
@@ -58,7 +59,7 @@ public class ProtocolSerializerTests
 
         // Records holding lists or arrays compare by reference, so compare their encoded bytes instead.
         Assert.Equal(frame, ProtocolSerializer.Serialize(back));
-        if (message is GameViewMessage or ContentMessage or MapChunkMessage or ObserverDetailsMessage or FogMessage or CivilizationDetailsMessage or NameSuggestionsMessage)
+        if (message is GameViewMessage or ContentMessage or MapChunkMessage or ObserverDetailsMessage or FogMessage or CivilizationDetailsMessage or NameSuggestionsMessage or BuildingSuppliesOfferMessage)
         {
             return;
         }
@@ -128,7 +129,7 @@ public class ProtocolSerializerTests
         // Version 27: rations of the settlements and their units. Version 28: building upgrades and patrols to resume. Version 29: branches of the technology tree. Version 30: test scenarios. Version 31: surveys of the ground.
         // Version 45: Hello has seven fields (game version, password, return key; multiplayer MP2).
         byte[] frame = ProtocolSerializer.Serialize(new HelloMessage(1, "A", GameVersion: "V"));
-        Assert.Equal("33000000" + "920097" + "01A14100FF" + "A156" + "A0" + "A0", Convert.ToHexString(frame));
+        Assert.Equal("34000000" + "920097" + "01A14100FF" + "A156" + "A0" + "A0", Convert.ToHexString(frame));
     }
 
     [Fact]
