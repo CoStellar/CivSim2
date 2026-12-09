@@ -201,7 +201,7 @@ public sealed partial class PlayHost
             case PlayCommandKind.Research when (uint)m.A < (uint)content.Techs.Count:
                 t.Research = content.Techs[m.A].Name;
                 break;
-            case PlayCommandKind.SendCaravan or PlayCommandKind.Route or PlayCommandKind.Barter:
+            case PlayCommandKind.SendCaravan or PlayCommandKind.SendBuildingSupplies or PlayCommandKind.Route or PlayCommandKind.Barter:
                 t.Trade++;
                 break;
             case PlayCommandKind.DeclareWar when (uint)m.A < (uint)_game.Civs.Count:

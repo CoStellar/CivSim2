@@ -181,14 +181,15 @@ public sealed partial class SimGame
     // A carrier unit leaves a settlement with goods from its store; its people stop working until they are back.
     // Goods between settlements go in caravans once the civilization has the wheel, horseback riding and the horses a caravan takes;
     // before that porters carry them (decision of 2026-11-18). The horses come back with the caravan.
-    private Unit NewCarrier(Civ civ, int kind, Settlement home, int fromCell, long[] goods, int percent)
+    private Unit NewCarrier(Civ civ, int kind, Settlement home, int fromCell, long[] goods, int percent, bool carryFullLoad = false)
     {
         long horses = 0;
         if (kind == Content.Caravans)
         {
             UnitType caravan = Content.Units[Content.Caravans];
             int h = GoodId("horses");
-            if (Knows(civ, caravan) && (caravan.HorsesPerCaravan == 0 || (h >= 0 && home.Stock[h] >= caravan.HorsesPerCaravan)))
+            long availableHorses = h < 0 ? 0 : home.Stock[h] - (carryFullLoad ? goods[h] : 0);
+            if (Knows(civ, caravan) && (caravan.HorsesPerCaravan == 0 || availableHorses >= caravan.HorsesPerCaravan))
             {
                 horses = caravan.HorsesPerCaravan;
                 if (h >= 0)
@@ -564,26 +565,30 @@ public sealed partial class SimGame
 
         var load = new long[Content.Goods.Count];
         load[good] = send;
-        Unit c = NewCarrier(civ, Content.Caravans, s, NearestStore(s, Settlements[to].Center), load, 100);
-        c.Job = CarrierJob.ToSettlement;
-        c.Target = to;
-        c.Route = route;
+        DispatchSettlementCarrier(civ, s, Settlements[to], load, route);
+        return null;
+    }
+
+    private void DispatchSettlementCarrier(Civ civ, Settlement from, Settlement to, long[] load, int route = -1, bool carryFullLoad = false)
+    {
+        Unit carrier = NewCarrier(civ, Content.Caravans, from, NearestStore(from, to.Center), load, 100, carryFullLoad);
+        carrier.Job = CarrierJob.ToSettlement;
+        carrier.Target = to.Id;
+        carrier.Route = route;
         if (route >= 0)
         {
-            Routes[route].Caravan = c.Id;
+            Routes[route].Caravan = carrier.Id;
         }
 
-        int dest = NearestStore(Settlements[to], s.Center);
+        int dest = NearestStore(to, from.Center);
         if (route >= 0 && Routes[route].Path.Count > 0)
         {
-            WalkVia(c, Routes[route].Path, dest);
+            WalkVia(carrier, Routes[route].Path, dest);
         }
         else
         {
-            Walk(c, dest);
+            Walk(carrier, dest);
         }
-
-        return null;
     }
 
     private string? AddRoute(Civ civ, int from, int to, int good, long amount, int[]? drawn = null, long keep = 0, long until = 0)

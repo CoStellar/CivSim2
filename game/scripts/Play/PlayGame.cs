@@ -521,6 +521,7 @@ public partial class PlayGame : Node2D
             : new ClientSession(_host!.Connect(), ClientRole.Player, "Player");
         AddChild(new Audio.GameAudio(_session, () => _camera));
         _session.CommandRefused += reason => Toast(reason);
+        _session.BuildingSuppliesOffered += ShowBuildingSupplies;
         _session.Saved += r => Toast(r.Text);
         _session.PlacesReceived += m =>
         {
