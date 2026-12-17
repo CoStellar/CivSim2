@@ -56,6 +56,7 @@ public partial class GameAudio : Node
         _camera = camera;
         _session.PlaySent += CommandSent;
         _session.CommandRefused += Refused;
+        _session.BuildingSuppliesOffered += SuppliesOffered;
     }
 
     /// <inheritdoc/>
@@ -63,6 +64,7 @@ public partial class GameAudio : Node
     {
         _session.PlaySent -= CommandSent;
         _session.CommandRefused -= Refused;
+        _session.BuildingSuppliesOffered -= SuppliesOffered;
         if (AudioManager.Instance is { } audio)
         {
             audio.ClearAmbient();
@@ -377,7 +379,7 @@ public partial class GameAudio : Node
                 or PlayCommandKind.ResumePatrol or PlayCommandKind.Board or PlayCommandKind.Land or PlayCommandKind.SearchSigns => "unit_order",
             PlayCommandKind.Attack or PlayCommandKind.AttackWall => "unit_attack",
             PlayCommandKind.Train => "unit_trained",
-            PlayCommandKind.SendCaravan or PlayCommandKind.Route or PlayCommandKind.SupplyUnit or PlayCommandKind.BringMaterials => "caravan_sent",
+            PlayCommandKind.SendCaravan or PlayCommandKind.SendBuildingSupplies or PlayCommandKind.Route or PlayCommandKind.SupplyUnit or PlayCommandKind.BringMaterials => "caravan_sent",
             _ => null,
         };
         // Every order waits, also the silent ones, so a refusal is matched to the order it answers.
@@ -409,12 +411,18 @@ public partial class GameAudio : Node
     // The server answers in the order of the commands: a refusal is for the oldest order still waiting.
     private void Refused(string reason)
     {
+        DiscardOrderSound();
+        AudioManager.Play("refused");
+    }
+
+    private void SuppliesOffered(BuildingSuppliesOfferMessage offer) => DiscardOrderSound();
+
+    private void DiscardOrderSound()
+    {
         if (_orders.Count > 0)
         {
             _orders.RemoveAt(0);
         }
-
-        AudioManager.Play("refused");
     }
 
     // D8: at the Max speed the frequent sounds of sounds.json "quietAtMaxSpeed" are left out.

@@ -49,6 +49,7 @@ namespace CivSim.Protocol.Messages;
 [Union(40, typeof(PlayKickMessage))]
 [Union(41, typeof(PlayOverviewMessage))]
 [Union(42, typeof(PlayEyeMessage))]
+[Union(43, typeof(BuildingSuppliesOfferMessage))]
 public interface IProtocolMessage
 {
 }

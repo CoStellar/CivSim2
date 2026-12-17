@@ -345,6 +345,7 @@ public sealed partial class SimGame
         if (Ticks % SimContent.TicksPerSecond == 0)
         {
             RoadStep();
+            ContinueBuildingOrders();
             SurveyStep();
             UpdateSigns();
             SearchSigns();

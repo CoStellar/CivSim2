@@ -22,6 +22,57 @@ public partial class PlayGame
     private int _carAmount = 25;
     private static readonly int[] CarAmounts = [10, 25, 50, 100];
 
+    private ConfirmationDialog? _buildingSuppliesDialog;
+    private int _buildingSuppliesOfferId;
+
+    private void ShowBuildingSupplies(BuildingSuppliesOfferMessage offer)
+    {
+        _buildingSuppliesOfferId = offer.Id;
+        if (_buildingSuppliesDialog is null)
+        {
+            _buildingSuppliesDialog = new ConfirmationDialog
+            {
+                Title = "Construction supplies",
+                Exclusive = true,
+            };
+            _buildingSuppliesDialog.Confirmed += () =>
+            {
+                _overlay?.DrawPath.Clear();
+                _session?.Play(PlayCommandKind.SendBuildingSupplies, _buildingSuppliesOfferId);
+            };
+            _buildingSuppliesDialog.Canceled += () => _overlay?.DrawPath.Clear();
+            AddChild(_buildingSuppliesDialog);
+        }
+
+        string loads = string.Join("\n", offer.Loads.GroupBy(load => load.From).Select(source =>
+            source.Key + ": " + string.Join(", ", source.Select(load =>
+                (load.Amount / 100m).ToString("0.##", CultureInfo.InvariantCulture) + " " + load.Good))));
+        bool hasTrack = offer.Track is { Length: > 0 };
+        if (_overlay is { } overlay)
+        {
+            overlay.DrawPath.Clear();
+            if (offer.Track is { } track)
+            {
+                overlay.DrawColor = new Color(0.85f, 0.7f, 0.5f);
+                for (int i = 0; i + 1 < track.Length; i += 2)
+                {
+                    overlay.DrawPath.Add((track[i], track[i + 1]));
+                }
+            }
+        }
+
+        _buildingSuppliesDialog.Title = hasTrack ? "Track and construction" : "Construction supplies";
+        _buildingSuppliesDialog.OkButtonText = hasTrack ? "Order track and building" : "Order building";
+        string trackText = hasTrack ? $"\nTrack materials: {offer.TrackCost}" : "";
+        string supplyText = loads.Length > 0 ? $"\n\nShip up to:\n{loads}" : "";
+        string when = hasTrack ? "Construction starts when the track and materials are ready." : "Construction starts when the materials arrive.";
+        _buildingSuppliesDialog.DialogText = $"{offer.Building} for {offer.Destination}{trackText}{supplyText}\n\n{when}";
+        if (!_buildingSuppliesDialog.Visible)
+        {
+            _buildingSuppliesDialog.PopupCentered();
+        }
+    }
+
     /// <summary>Screenshots: the caravans window of our first settlement, asking for goods.</summary>
     public void ScriptCaravans()
     {

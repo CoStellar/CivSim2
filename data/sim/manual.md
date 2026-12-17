@@ -64,6 +64,8 @@ Everything in the game can be done with the mouse. The keys below do the same fa
 | Esc | Cancel what is going on, close the window, unselect. With nothing open, Esc twice: the menu (save first with F5).
 
 ## Building
+If a settlement lacks materials for a building and our other settlements can supply them, placing the building opens a delivery offer. Check where the goods come from and confirm the order. The building starts once the materials arrive. On a suitable known deposit outside your borders, a mine can be ordered together with a track connected to a settlement.
+
 | Tab / Shift + Tab | The next or previous tab of the building bar.
 | Z, X, C, V, B | The slots of the bar from the left (then N, M and the keys , . /).
 | Left click on a green hex | Build there. Hold Shift to place more of the same.
