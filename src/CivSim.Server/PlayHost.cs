@@ -123,7 +123,7 @@ public sealed partial class PlayHost : IDisposable
         {
             // A test scenario: the game starts at the moment of development it describes.
             string path = System.IO.Path.Combine(SimScenario.Folder(dataDirectory), key + ".json");
-            game = SimGame.FromScenario(content, SimScenario.Load(path));
+            game = SimGame.FromScenario(content, SimScenario.Load(path), save?.AiThinkEveryTicks);
         }
         else
         {
@@ -134,6 +134,7 @@ public sealed partial class PlayHost : IDisposable
                 WorldType = (CivSim.Core.WorldGen.WorldType)Math.Clamp(options.WorldType, 0, 2),
                 WaterPercent = Math.Clamp(options.WaterPercent, 30, 80),
                 FairOres = options.FairOres,
+                AiThinkEveryTicks = save?.AiThinkEveryTicks,
             }.WithWorld(options.World, content));
         }
 
@@ -838,6 +839,7 @@ public sealed partial class PlayHost : IDisposable
                 Players = _format >= 2 ? _startPlayers : [.. _game.Civs.Where(c => !c.IsAi).Select(c => c.Id)],
                 Tick = _game.Ticks,
                 Steps = _steps,
+                AiThinkEveryTicks = _game.AiThinkEveryTicks,
                 Hash = _game.StateHash(),
                 Era = _game.Content.Eras[first.Era].Name,
                 Commands = [.. _log],

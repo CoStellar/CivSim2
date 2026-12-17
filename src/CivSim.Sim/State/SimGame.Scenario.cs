@@ -41,11 +41,13 @@ public sealed partial class SimGame
     public bool DebugOn { get; private set; }
 
     /// <summary>Creates a game from a scenario.</summary>
-    public static SimGame FromScenario(SimContent content, SimScenario scenario)
+    public static SimGame FromScenario(SimContent content, SimScenario scenario, int? aiThinkEveryTicks = null)
     {
         ArgumentNullException.ThrowIfNull(content);
         ArgumentNullException.ThrowIfNull(scenario);
-        SimGame g = Create(content, new SimSettings(scenario.Seed, scenario.Width, scenario.Height, Math.Max(scenario.CivCount, scenario.Civs.Count)) { StartPhase = false, NearStarts = false });
+        SimGame g = Create(content, new SimSettings(scenario.Seed, scenario.Width, scenario.Height, Math.Max(scenario.CivCount, scenario.Civs.Count)) {
+            StartPhase = false, NearStarts = false, AiThinkEveryTicks = aiThinkEveryTicks,
+        });
         g.DebugOn = scenario.Debug;
         for (int i = 0; i < g.Civs.Count; i++)
         {

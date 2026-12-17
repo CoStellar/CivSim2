@@ -3779,7 +3779,7 @@
     },
     "starvedProspectors": 2,
     "wayToMinutes": 2,
-    "thinkEveryTicks": 30,
+    "thinkEveryTicks": 40,
     "careSettlementPeople": {
       "school": 40,
       "bathhouse": 50,

@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 using CivSim.Protocol;
 using CivSim.Protocol.Messages;
 using CivSim.Protocol.Transport;
@@ -12,6 +13,30 @@ namespace CivSim.Tests.Play;
 /// <summary>Saving and loading the game (sprint to the demo, 2026-11-20).</summary>
 public sealed class PlaySaveTests
 {
+    [Trait("Category", "Slow")]
+    [Fact]
+    public void EarlierSavesKeepTheirOriginalAiInterval()
+    {
+        string path = PlaySaves.PathOf("legacy AI interval " + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(PlaySaves.Folder);
+            var save = new SavedGame { Options = new PlayOptions(3, 28, 18, 2) { StartPhase = false } };
+            var json = JsonSerializer.SerializeToNode(save)!.AsObject();
+            json.Remove(nameof(SavedGame.AiThinkEveryTicks));
+            File.WriteAllText(path, json.ToJsonString());
+
+            using PlayHost newGame = PlayHost.Create(save.Options);
+            using PlayHost loaded = PlayHost.Create(new PlayOptions(0) { LoadPath = path });
+            Assert.Equal(40, newGame.Game.AiThinkEveryTicks);
+            Assert.Equal(30, loaded.Game.AiThinkEveryTicks);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
     [Trait("Category", "Slow")]
     [Fact]
     public void ASaveLoadsAsTheSameGame()
@@ -70,6 +95,7 @@ public sealed class PlaySaveTests
             Assert.True(File.Exists(path));
             SavedGame save = PlaySaves.Read(path);
             Assert.NotEmpty(save.Commands);
+            Assert.Equal(40, save.AiThinkEveryTicks);
             Assert.Contains(PlaySaves.List(), s => s.Name == name);
 
             using PlayHost loaded = PlayHost.Create(new PlayOptions(0) { LoadPath = path });

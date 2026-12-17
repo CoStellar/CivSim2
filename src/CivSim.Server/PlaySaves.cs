@@ -51,6 +51,9 @@ public sealed record SavedGame
     /// </summary>
     public int Format { get; init; } = 1;
 
+    /// <summary>Ticks between AI decisions. Saves written before this setting was recorded used 30.</summary>
+    public int AiThinkEveryTicks { get; init; } = 30;
+
     /// <summary>Steps of the game at the save (format 2).</summary>
     public long Steps { get; init; }
 
@@ -166,6 +169,11 @@ public static class PlaySaves
         if (o.World is { } world && PlayWorlds.Check(world, null, out _) is { } bad)
         {
             throw new InvalidDataException("The save's world settings cannot make a planet: " + bad);
+        }
+
+        if (save.AiThinkEveryTicks < 1)
+        {
+            throw new InvalidDataException("The save's AI decision interval must be positive.");
         }
 
         if (save.Tick is < 0 or > MaxTicks)

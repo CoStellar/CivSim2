@@ -512,7 +512,7 @@ json.dump(d,open(p,'w'),indent=2,ensure_ascii=False); open(p,'a').write('\n')
 # A6 (tests 2026-11-23): numbers of the AI out of the code.
 d=json.load(open(p))
 d["ai"]["wayToMinutes"]=2
-d["ai"]["thinkEveryTicks"]=30
+d["ai"]["thinkEveryTicks"]=40
 d["ai"]["careSettlementPeople"]={"school":40,"bathhouse":50,"academy":70,"university":90}
 if "wayToMinutes:" not in d["ai"]["comment"]:
     d["ai"]["comment"]+=" thinkEveryTicks: ticks between two thoughts of one AI people. wayToMinutes: the AI remembers this long (plus up to a minute, different for each target) whether its armies can reach a settlement; one thought searches one way at most. careSettlementPeople: people a settlement needs before the AI builds there a school, bathhouse, academy or university."
