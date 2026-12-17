@@ -3517,11 +3517,13 @@
     "groveWoodPercent": 60
   },
   "rations": {
-    "comment": "Every everySeconds a settlement feeds everyone it has: its residents and its units (soldiers, scouts, carriers, settlers on the way), each eating food.foodPerPersonPerMinute for the time since the last ration. Short of food, its units are fed first (fighting ones first), then its workers, then the people without a job: those go hungry first. Hungry people work, gather, fight and walk at hungryPercent. Missed again at the next ration: starvingPercent, and starveLosePercent of the hungry (at least 1) die then and at every further missed ration. One full ration ends it.",
+    "comment": "Every everySeconds a settlement feeds everyone it has: its residents and its units (soldiers, scouts, carriers, settlers on the way), each eating food.foodPerPersonPerMinute for the time since the last ration. Short of food, its units are fed first (fighting ones first), then its workers, then the people without a job: those go hungry first. Hungry people work, gather, fight and walk at hungryPercent. Missed again at the next ration: starvingPercent, and starveLosePercent of the hungry (at least 1) die then and at every further missed ration. One full ration ends it. Food supply routes keep supplyReserveRations at the source and aim for supplyTargetRations at the destination.",
     "everySeconds": 60,
     "hungryPercent": 75,
     "starvingPercent": 50,
-    "starveLosePercent": 20
+    "starveLosePercent": 20,
+    "supplyReserveRations": 2,
+    "supplyTargetRations": 3
   },
   "upgradeCreditPercent": 50,
   "startPhase": {

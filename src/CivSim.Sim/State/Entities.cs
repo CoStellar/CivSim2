@@ -705,6 +705,9 @@ public sealed class TradeRoute
     /// <summary>Trips leave while the target has less than this, hundredths (0 = no limit).</summary>
     public long UntilTargetHas { get; init; }
 
+    /// <summary>The route uses each settlement's current food needs instead of fixed amounts.</summary>
+    public bool FoodSupply { get; init; }
+
     /// <summary>Caravan on the road (−1 = none).</summary>
     public int Caravan { get; set; } = -1;
 

@@ -521,6 +521,7 @@ public partial class PlayGame : Node2D
             : new ClientSession(_host!.Connect(), ClientRole.Player, "Player");
         AddChild(new Audio.GameAudio(_session, () => _camera));
         _session.CommandRefused += reason => Toast(reason);
+        _session.BuildingSuppliesOffered += ShowBuildingSupplies;
         _session.Saved += r => Toast(r.Text);
         _session.PlacesReceived += m =>
         {
@@ -1064,7 +1065,10 @@ public partial class PlayGame : Node2D
 
         if (_placing > 0)
         {
-            if (_overlay?.IsPlace(cell.Col, cell.Row) == true)
+            if (_overlay?.IsPlace(cell.Col, cell.Row) == true
+                || (_session.PlayContent?.Buildings[_placing].NeedsDeposit == true
+                    && _session.Worlds.TryGetValue(0, out ClientWorld? world)
+                    && world.Owner[world.Index(cell.Col, cell.Row)] < 0))
             {
                 _session.Play(PlayCommandKind.Build, _placing, cell.Col, cell.Row);
                 if (!Input.IsKeyPressed(Key.Shift))

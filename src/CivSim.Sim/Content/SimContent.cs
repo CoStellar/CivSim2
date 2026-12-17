@@ -558,7 +558,7 @@ public sealed record StartPhaseRules(int PickTicks, int BlockRadius, int BlockFu
 }
 
 /// <summary>Rations: every <paramref name="EveryTicks"/> a settlement feeds all its people, residents and units (Patryk, 2026-11-19).</summary>
-public sealed record RationRules(int EveryTicks, int HungryPercent, int StarvingPercent, int StarveLosePercent);
+public sealed record RationRules(int EveryTicks, int HungryPercent, int StarvingPercent, int StarveLosePercent, int SupplyReserveRations = 2, int SupplyTargetRations = 3);
 
 /// <summary>A building type from <c>data/sim/game.json</c>. Amounts in hundredths; rates per worker per minute.</summary>
 public sealed class BuildingType
@@ -1924,7 +1924,9 @@ public sealed class SimContent
             ResumeCostPercent = root.Prop("resumeCostPercent").GetInt32(),
             Rations = root.TryProp("rations", out JsonElement ra)
                 ? new RationRules(ra.Prop("everySeconds").GetInt32() * TicksPerSecond, ra.Prop("hungryPercent").GetInt32(),
-                    ra.Prop("starvingPercent").GetInt32(), ra.Prop("starveLosePercent").GetInt32())
+                    ra.Prop("starvingPercent").GetInt32(), ra.Prop("starveLosePercent").GetInt32(),
+                    ra.TryProp("supplyReserveRations", out JsonElement reserve) ? Math.Max(1, reserve.GetInt32()) : 2,
+                    ra.TryProp("supplyTargetRations", out JsonElement target) ? Math.Max(1, target.GetInt32()) : 3)
                 : new RationRules(600, 75, 50, 20),
             EraAdvanceTechs = root.TryProp("eraAdvanceTechs", out JsonElement eat) ? eat.GetInt32() : 5,
             StartDeposits = root.TryProp("startDeposits", out JsonElement sd)

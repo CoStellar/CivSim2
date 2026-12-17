@@ -216,6 +216,9 @@ public sealed class ClientSession
     /// <summary>Hexes where a building type can go, as answered by the server.</summary>
     public event Action<PlacesMessage>? PlacesReceived;
 
+    /// <summary>Supplies offered for a building the player tried to place.</summary>
+    public event Action<BuildingSuppliesOfferMessage>? BuildingSuppliesOffered;
+
     /// <summary>News of the new game as they come.</summary>
     public event Action<IReadOnlyList<string>>? PlayNews;
 
@@ -396,6 +399,9 @@ public sealed class ClientSession
             case CommandRejectedMessage rejected:
                 LastError = rejected.Reason;
                 CommandRefused?.Invoke(rejected.Reason);
+                break;
+            case BuildingSuppliesOfferMessage offer:
+                BuildingSuppliesOffered?.Invoke(offer);
                 break;
             case PlayPingMessage ping:
                 _connection.Send(ping); // echoed at once: the server measures the time there and back

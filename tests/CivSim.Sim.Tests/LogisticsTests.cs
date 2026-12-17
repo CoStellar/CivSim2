@@ -125,6 +125,61 @@ public sealed class LogisticsTests
         Assert.True(camp.Stock[stone] >= 20 * SimContent.One, $"camp has {camp.Stock[stone] / 100} stone");
     }
 
+    [Trait("Category", "Slow")]
+    [Fact]
+    public void FoodSupplyKeepsTheSourceReserveAndCountsFoodAlreadyOnTheWay()
+    {
+        SimGame g = NewGame();
+        Civ civ = g.Civs[0];
+        Settlement source = g.Settlements[civ.Settlements[0]];
+        HexCoord centre = g.Geo.FromIndex(source.Center);
+        var path = new System.Collections.Generic.List<int>();
+        int site = Enumerable.Range(0, g.Geo.CellCount).First(cell => g.Geo.Distance(centre, g.Geo.FromIndex(cell)) is >= 6 and <= 12
+            && g.CannotFound(cell) is null && g.FindPath(source.Center, cell, path, civ: civ.Id));
+        Settlement target = g.FoundSettlement(civ, site, 10);
+        var foodRoute = new FoodSupplyRouteCommand(civ.Id, source.Id, target.Id);
+        g.Recompute(civ);
+        long reserve = g.RationOf(source).Food * Content.Rations.SupplyReserveRations;
+        long fill = g.RationOf(target).Food * Content.Rations.SupplyTargetRations;
+        source.Stock[Content.Food] = reserve;
+        Assert.Null(g.Apply(foodRoute));
+        Assert.NotNull(g.Apply(foodRoute));
+        TradeRoute route = Assert.Single(g.Routes);
+        Assert.Equal("Source is keeping food for its own rations", g.FoodSupplyStatus(route));
+
+        source.Stock[Content.Food] += fill;
+        Assert.Null(g.Apply(new SendCaravanCommand(civ.Id, source.Id, target.Id, Content.Food, fill)));
+        Assert.Equal("Food is already on the way", g.FoodSupplyStatus(route));
+        for (int i = 0; i < Content.EconomyEveryTicks; i++)
+        {
+            g.Tick();
+        }
+
+        Assert.Equal(-1, route.Caravan);
+        for (int i = 0; i < SimContent.TicksPerMinute && target.Stock[Content.Food] < fill; i++)
+        {
+            g.Tick();
+        }
+
+        Assert.True(target.Stock[Content.Food] >= fill);
+        Assert.Equal(-1, route.Caravan);
+
+        target.People += 5;
+        target.Stock[Content.Food] = 0;
+        g.Recompute(civ);
+        long currentReserve = g.RationOf(source).Food * Content.Rations.SupplyReserveRations;
+        long currentFill = g.RationOf(target).Food * Content.Rations.SupplyTargetRations;
+        source.Stock[Content.Food] = currentReserve + currentFill;
+        for (int i = 0; i < Content.EconomyEveryTicks && route.Caravan < 0; i++)
+        {
+            g.Tick();
+        }
+
+        Assert.True(route.Caravan >= 0);
+        Assert.True(source.Stock[Content.Food] >= currentReserve);
+        Assert.True(g.Units[route.Caravan].Cargo![Content.Food] > fill);
+    }
+
     [Fact]
     public void KilledPortersLoseTheLoadAndTheConstructionWaitsForTheMissingMaterials()
     {

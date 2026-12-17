@@ -20,6 +20,9 @@ public sealed class RoadProject
     /// <summary>Work built instead of a road (−1 = a road).</summary>
     public int Work { get; init; } = -1;
 
+    /// <summary>The settlement that approved the cost of an assisted track; −1 for ordinary road work.</summary>
+    public int Payer { get; init; } = -1;
+
     /// <summary>Hexes to build, in order.</summary>
     public List<int> Cells { get; } = [];
 
@@ -50,7 +53,7 @@ public sealed partial class SimGame
     /// <summary>Roads being built.</summary>
     public List<RoadProject> RoadProjects { get; } = [];
 
-    private string? BuildRoad(Civ civ, int[] cells, int level)
+    private string? BuildRoad(Civ civ, int[] cells, int level, int payer = -1)
     {
         if (level < 1 || level > Content.RoadLevels.Count)
         {
@@ -71,7 +74,7 @@ public sealed partial class SimGame
         }
 
         path.Insert(0, cells[0]);
-        var project = new RoadProject { Civ = civ.Id, Level = level };
+        var project = new RoadProject { Civ = civ.Id, Level = level, Payer = payer };
         foreach (int cell in path)
         {
             if (!civ.Known[cell])
@@ -120,12 +123,33 @@ public sealed partial class SimGame
             }
 
             int cell = r.Cells[r.Next];
+            if (r.Payer >= 0)
+            {
+                Settlement home = Settlements[r.Payer];
+                if (home.Civ != civ.Id || home.Abandoned || OwnerAt[cell] >= 0 && OwnerAt[cell] != civ.Id)
+                {
+                    RoadProjects.RemoveAt(p);
+                    continue;
+                }
+
+                if (home.Besieged)
+                {
+                    continue;
+                }
+
+                if (!r.Paid && RoadAt[cell] >= r.Level)
+                {
+                    r.Next++;
+                    continue;
+                }
+            }
+
             WorkKind? work = r.Work >= 0 ? Content.Works[r.Work] : null;
             RoadLevel? kind = work is null ? Content.RoadLevels[r.Level - 1] : null;
             long[] price = work?.Price ?? kind!.Price;
             if (!r.Paid)
             {
-                Settlement? payer = NearestOwn(civ, cell);
+                Settlement? payer = r.Payer >= 0 ? Settlements[r.Payer] : NearestOwn(civ, cell);
                 if (payer is null || !CanAfford(payer.Stock, price, 100))
                 {
                     continue; // waits for goods
