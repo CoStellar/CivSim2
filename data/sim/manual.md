@@ -89,6 +89,9 @@ In the Roads & works tab pick a track or road (or a ditch, palisade, wall), then
 With the cursor on, W A S D still move the map and Space still pauses. It reaches every button: the side panel's orders, the research cards, the peace window, the alerts' windows and the bar.
 
 ## Combat mode
+
+The bottom bar shows Units and Recruitment while combat mode is on. Select a unit by name or use “Next moving unit” to centre it on the map. In Recruitment, pick a settlement and a unit type to train.
+
 | F | Combat mode on or off. The left button then picks soldiers only.
 | Left click / drag | One soldier unit / every soldier in the box (Shift adds).
 | Ctrl + left click | A line of one kind standing side by side.

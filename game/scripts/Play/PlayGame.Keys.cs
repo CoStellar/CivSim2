@@ -240,17 +240,17 @@ public partial class PlayGame
     }
 
     // R (Shift + R back): the next of our units on the map (not carriers), selected so a right click sends it.
-    private void NextUnit(int step)
+    private void NextUnit(int step, bool movingOnly = false)
     {
         if (_session?.PlayView is not { } v || _session.PlayContent is not { } c)
         {
             return;
         }
 
-        List<PlayUnitView> ours = [.. v.Units.Where(u => u.Civ == v.Civ && u.State != 0 && !c.Units[u.Kind].System).OrderBy(u => u.Id)];
+        List<PlayUnitView> ours = [.. v.Units.Where(u => u.Civ == v.Civ && u.State != 0 && (!movingOnly || u.State == 2) && !c.Units[u.Kind].System).OrderBy(u => u.Id)];
         if (ours.Count == 0)
         {
-            Toast("We have no units out: train them in a settlement's panel.");
+            Toast(movingOnly ? "None of our units are moving." : "We have no units out: train them in a settlement's panel.");
             return;
         }
 

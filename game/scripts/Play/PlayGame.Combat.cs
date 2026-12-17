@@ -45,6 +45,11 @@ public sealed partial class PlayGame
 
         if (_combat)
         {
+            StopPlacing();
+            CancelDraw();
+            _replacing = -1;
+            _combatRecruit = false;
+            _recruitSettlement = -1;
             KeepOnlySoldiers();
         }
 
