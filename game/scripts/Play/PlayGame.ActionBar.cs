@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using CivSim.Game.Map;
 using CivSim.Protocol.Messages;
 using Godot;
 
@@ -22,6 +23,10 @@ public partial class PlayGame
     private int _tab;
     private string _barSig = "";
     private readonly List<int> _slotTypes = [];
+
+    private bool _combatRecruit;
+    private int _recruitSettlement = -1;
+    private int _recruitKind = -1;
 
     private void BuildActionBar(Control root)
     {
@@ -61,6 +66,12 @@ public partial class PlayGame
 
     private void UpdateActionBar(PlayViewMessage v, PlayContentMessage c)
     {
+        if (_combat && !v.Picking && !v.Spectator)
+        {
+            UpdateCombatBar(v, c);
+            return;
+        }
+
         if (BiomeKeys.Count == 0 && _session?.Content is { } world)
         {
             foreach (BiomeInfo bi in world.Biomes)
@@ -256,9 +267,132 @@ public partial class PlayGame
         }
     }
 
+    private void UpdateCombatBar(PlayViewMessage v, PlayContentMessage c)
+    {
+        PlayUnitView[] units = [.. v.Units.Where(u => u.Civ == v.Civ && u.State != 0 && !c.Units[u.Kind].System).OrderBy(u => u.Id)];
+        PlaySettlementView[] homes = [.. v.Settlements.Where(s => s.Civ == v.Civ && !s.Remembered).OrderBy(s => s.Id)];
+        PlayUnitInfo[] available = [.. c.Units.Where(t => !t.System && v.Techs[t.Tech].Known)];
+        if (!homes.Any(s => s.Id == _recruitSettlement))
+        {
+            PlaySettlementView? selected = _selected is { } hex ? homes.FirstOrDefault(s => s.Col == hex.Col && s.Row == hex.Row) : null;
+            _recruitSettlement = (selected ?? homes.FirstOrDefault())?.Id ?? -1;
+        }
+
+        if (!available.Any(t => t.Id == _recruitKind))
+        {
+            _recruitKind = available.FirstOrDefault()?.Id ?? -1;
+        }
+
+        PlaySettlementView? home = homes.FirstOrDefault(s => s.Id == _recruitSettlement);
+        PlayUnitInfo? kind = available.FirstOrDefault(t => t.Id == _recruitKind);
+        string? trainingIssue = home is null || kind is null ? "Choose a settlement and a unit."
+            : home.Besieged ? "The settlement is under siege."
+            : home.People - kind.People < 5 ? $"{home.People} residents. Training needs {kind.People} and 5 must stay."
+            : home.Stock is not { } stock || !CanPay(stock, kind.Price) ? $"Missing supplies. Training costs {Amounts(c, kind.Price)}."
+            : kind.Army && v.ArmyUnits >= v.ArmyLimit ? $"Army limit reached ({v.ArmyUnits}/{v.ArmyLimit})."
+            : null;
+
+        string sig = _combatRecruit
+            ? $"recruit|{_recruitSettlement}|{_recruitKind}|{trainingIssue}|{string.Join(",", homes.Select(s => (s.Id, s.Name)))}|{string.Join(",", available.Select(t => t.Id))}"
+            : $"combat|{_unit}|{string.Join(",", units.Select(u => (u.Id, u.Kind, u.State)))}";
+        if (sig == _barSig)
+        {
+            return;
+        }
+
+        _barSig = sig;
+        _slotTypes.Clear();
+        UiKit.Clear(_slotsBox);
+        UiKit.Clear(_tabsBox);
+        void ChangeTab(bool recruit)
+        {
+            _combatRecruit = recruit;
+            UpdateUi();
+        }
+
+        _tabsBox.AddChild(UiKit.Button("Units", () => ChangeTab(false), "Select units in combat mode.", _combatRecruit));
+        _tabsBox.AddChild(UiKit.Button("Recruitment", () => ChangeTab(true), "Train a new unit in one of our settlements.", !_combatRecruit));
+        if (!_combatRecruit)
+        {
+            _slotsBox.AddChild(CombatPicker("Select a unit", units.Select(u =>
+                (u.Id, $"{c.Units[u.Kind].Name} #{u.Id + 1} · {(u.State == 2 ? "Moving" : "Standing")}")), _unit, FocusCombatUnit));
+            _slotsBox.AddChild(UiKit.Button("Next moving unit", () => NextUnit(1, movingOnly: true), "Select the next moving unit and centre it on the map.", units.Any(u => u.State == 2)));
+            _slotsBox.AddChild(UiKit.Button("Unit list", () => OpenWindow("Units"), "See all your units and group orders."));
+            return;
+        }
+
+        _slotsBox.AddChild(CombatPicker("Settlement", homes.Select(s => (s.Id, s.Name)), _recruitSettlement, id =>
+        {
+            _recruitSettlement = id;
+            UpdateUi();
+        }));
+        _slotsBox.AddChild(CombatPicker("Unit type", available.Select(t => (t.Id, t.Name)), _recruitKind, id =>
+        {
+            _recruitKind = id;
+            UpdateUi();
+        }));
+
+        int settlement = _recruitSettlement;
+        int unitKind = _recruitKind;
+        _slotsBox.AddChild(UiKit.Button("Train", () => _session?.Play(PlayCommandKind.Train, settlement, b: unitKind),
+            trainingIssue ?? $"Training costs {Amounts(c, kind!.Price)}.", trainingIssue is null));
+        if (home is not null)
+        {
+            _slotsBox.AddChild(UiKit.Button("Settlement details", () =>
+            {
+                Select([], add: false);
+                Focus(home.Col, home.Row);
+                UpdateUi();
+            }, "Open the full settlement panel, including training sizes."));
+        }
+    }
+
+    private static OptionButton CombatPicker(string prompt, IEnumerable<(int Id, string Label)> items, int selected, Action<int> choose)
+    {
+        var picker = new OptionButton { FocusMode = Control.FocusModeEnum.None, FitToLongestItem = false, CustomMinimumSize = new Vector2(UiKit.W(152), 0) };
+        picker.AddItem(prompt, -1);
+        picker.SetItemDisabled(0, true);
+        int selectedIndex = 0;
+        foreach ((int id, string label) in items)
+        {
+            picker.AddItem(label, id);
+            if (id == selected)
+            {
+                selectedIndex = picker.ItemCount - 1;
+            }
+        }
+
+        picker.Select(selectedIndex);
+        picker.Disabled = picker.ItemCount == 1;
+        picker.ItemSelected += index => choose(picker.GetItemId((int)index));
+        return picker;
+    }
+
+    private void FocusCombatUnit(int id)
+    {
+        PlayViewMessage? view = _session?.PlayView;
+        if (view?.Units.FirstOrDefault(u => u.Id == id && u.Civ == view.Civ && u.State != 0) is { } pick)
+        {
+            Select([pick], add: false);
+            _camera.Position = HexLayout.Center(pick.Col, pick.Row);
+        }
+    }
+
     // Keys Z…/ pick the slots of the open tab; Tab moves to the next tab, Shift + Tab to the one before. True when the key was used.
     private bool ActionKey(Key key)
     {
+        if (_combat && _session?.PlayView is { Picking: false, Spectator: false })
+        {
+            if (key == Key.Tab)
+            {
+                _combatRecruit = !_combatRecruit;
+                UpdateUi();
+                return true;
+            }
+
+            return false;
+        }
+
         if (key == Key.Tab)
         {
             _tab = (_tab + (Input.IsKeyPressed(Key.Shift) ? Tabs.Length - 1 : 1)) % Tabs.Length;

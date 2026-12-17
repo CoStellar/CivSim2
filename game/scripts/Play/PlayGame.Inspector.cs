@@ -108,7 +108,7 @@ public partial class PlayGame
             return;
         }
 
-        items.Add(new BarItem("People", s.Housing <= 0 ? 0 : (float)s.People / s.Housing, $"{s.People} of {s.Housing} homes", new Color("4f7fb8")));
+        items.Add(new BarItem("People", s.Housing <= 0 ? 0 : (float)s.People / s.Housing, $"{s.People} residents / {s.Housing} housing places", new Color("4f7fb8")));
 
         // 2026-11-24 (Patryk): the settlement's facts as pictures with numbers; the sentences are in their tooltips.
         {
@@ -208,7 +208,9 @@ public partial class PlayGame
                 int size = _trainSize > 0 && ut.MaxPeople > 0 ? Math.Clamp(_trainSize, ut.MinPeople, ut.MaxPeople) : ut.People;
                 long[] price = [.. ut.Price.Select(p => p * size / Math.Max(1, ut.People))];
                 bool shock = _trainShock && ut.MaxPeople > 0;
-                bool can = CanPay(stock, price) && s.People > size;
+                bool enoughPeople = s.People - size >= 5;
+                bool enoughGoods = CanPay(stock, price);
+                bool can = enoughPeople && enoughGoods;
                 // Decision 4 (2026-11-24): the price in its colour and what the unit does to the settlement's food.
                 int foodId = c.Goods.ToList().FindIndex(x => x.Key == "food");
                 long net = (foodId >= 0 && s.Rate is { } rates ? rates[foodId] : 0); // the rate already counts the eating
@@ -223,7 +225,8 @@ public partial class PlayGame
                     + (ut.Founds ? "\nThey found a new camp where you send them." : "")
                     + (ut.CanHide ? "\nCan walk hidden." : "")
                     + (ut.NeedsBuilding.Length > 0 ? $"\nNeeds a {ut.NeedsBuilding.Replace('_', ' ')} in the settlement." : "")
-                    + (can ? "" : "\n\nNot enough people or goods here now.");
+                    + (enoughPeople ? "" : $"\n@Residents|{s.People} here. Send {size} and leave 5 at home.")
+                    + (enoughGoods ? "" : $"\n@Missing|{Amounts(c, [.. price.Select((amount, g) => Math.Max(0, amount - stock[g]))], icons: true)}");
                 tiles.Add(new TileCell(ut.Name, UiKit.Short(ut.Name), ut.Army ? new Color("b84040") : new Color("4f8f7f"), tip,
                     () => _session!.Play(PlayCommandKind.Train, sid, c: _trainSize > 0 && ut.MaxPeople > 0 ? size : 0, flag: shock, b: kind), can, $"{ut.Name}", "units/unit_" + ut.Key));
             }
@@ -413,6 +416,15 @@ public partial class PlayGame
                 bool works = k < b.Workers;
                 items.Add(new ActItem($"Worker {k + 1}: {now}" + (works ? "" : " (no worker)"), () => _session!.Play(PlayCommandKind.SetFocus, bid, b: worker, c: index),
                     $"Click to make this worker speed {choices[next]} instead. Every worker speeds one branch; a branch is at most 50% faster.", works));
+            }
+        }
+
+        if (mine && (uint)t.Tech < (uint)c.Techs.Count)
+        {
+            int era = c.Techs[t.Tech].Era;
+            if ((uint)era < (uint)c.Eras.Count)
+            {
+                items.Add(new LineItem(c.Eras[era], UiKit.Muted, 13));
             }
         }
 
