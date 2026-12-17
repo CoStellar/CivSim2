@@ -45,6 +45,9 @@ public sealed record SimSettings(ulong Seed, int LegacyWidth = 98, int LegacyHei
     /// <summary>The AI leads every civilization (the host hands people to players afterwards); false in rule tests.</summary>
     public bool Ai { get; init; } = true;
 
+    /// <summary>Decision interval from a saved game, or null to use the current game data.</summary>
+    public int? AiThinkEveryTicks { get; init; }
+
     /// <summary>
     /// Ores mode (Patryk, 2026-11-24): fair (true) puts copper, tin and iron near every start (startDeposits), so civilizations have
     /// about the same chance at the metal ages; realistic (false) leaves the ores where the world put them.
@@ -96,6 +99,7 @@ public sealed partial class SimGame
         AiRandom = streams[CivSim.Core.Random.RandomStreamId.Ai];
         Content = content;
         Settings = settings;
+        AiThinkEveryTicks = Math.Max(1, settings.AiThinkEveryTicks ?? content.AiThinkEveryTicks);
         Map = map;
         Geo = map.Geometry;
         OwnerAt = new short[Geo.CellCount];
@@ -116,6 +120,9 @@ public sealed partial class SimGame
 
     /// <summary>Settings the game was created with.</summary>
     public SimSettings Settings { get; }
+
+    /// <summary>Ticks between decisions for an AI civilization in this game.</summary>
+    public int AiThinkEveryTicks { get; }
 
     /// <summary>The world map (terrain from the world generator).</summary>
     public WorldMap Map { get; }
@@ -387,7 +394,7 @@ public sealed partial class SimGame
                 EventStep(civ);
             }
 
-            if (civ.IsAi && (Ticks + (civ.Id * 7)) % Content.AiThinkEveryTicks == 0)
+            if (civ.IsAi && (Ticks + (civ.Id * 7)) % AiThinkEveryTicks == 0)
             {
                 Ai.SimAi.Think(this, civ);
             }

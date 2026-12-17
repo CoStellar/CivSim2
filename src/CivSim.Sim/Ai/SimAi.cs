@@ -8,7 +8,7 @@ namespace CivSim.Sim.Ai;
 
 /// <summary>
 /// The AI player (ADR 0028): it plays a civilization with the same commands as a person and sees only what its civilization has seen.
-/// It thinks every ai.thinkEveryTicks ticks (<see cref="SimContent.AiThinkEveryTicks"/>), staggered by people, and does at most a few things each time, so it
+/// It thinks every ai.thinkEveryTicks ticks (<see cref="SimGame.AiThinkEveryTicks"/>), staggered by people, and does at most a few things each time, so it
 /// costs little (docs/wydajnosc.md). Its character (aggression, expansion) shows only in what it does.
 /// </summary>
 public static partial class SimAi
@@ -61,7 +61,7 @@ public static partial class SimAi
         }
 
         War(g, civ);
-        if (!lean && (actions == 0 || g.Ticks % (4 * g.Content.AiThinkEveryTicks) < g.Content.AiThinkEveryTicks))
+        if (!lean && (actions == 0 || g.Ticks % (4L * g.AiThinkEveryTicks) < g.AiThinkEveryTicks))
         {
             Surveys(g, civ); // last: settlers and soldiers come first (tests 2026-11-23: but every fourth thought anyway)
         }
