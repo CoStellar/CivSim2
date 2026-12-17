@@ -39,6 +39,20 @@ public sealed partial class SimGame
 
             Add(-1);
         }
+        for (int i = 0; i < Routes.Count; i++)
+        {
+            TradeRoute route = Routes[i];
+            if (route.FoodSupply && !route.Ended)
+            {
+                Add(i);
+                Add(route.Civ);
+                Add(route.From);
+                Add(route.To);
+                Add(route.Caravan);
+                Add(-1);
+            }
+        }
+
         foreach (Civ c in Civs)
         {
             Add(c.People);

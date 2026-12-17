@@ -268,6 +268,8 @@ public partial class PlayGame
             items.Add(new ButtonsItem(
             [
                 new ActItem("Send goods...", () => OpenCaravans(here, ask: false), "Choose another of our settlements, a good and how much: one caravan or a standing route."),
+                new ActItem("Food supply...", () => OpenFoodSupply(here), "Choose a settlement to keep sending food here when stocks run low.",
+                    v.Settlements.Any(other => other.Civ == v.Civ && other.Id != here && other.Stock is not null)),
                 new ActItem("Ask for goods...", () => OpenCaravans(here, ask: true), "Choose which of our settlements sends which good here, and how much."),
             ]));
         }

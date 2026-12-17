@@ -220,7 +220,7 @@ public sealed record PlaySettlementView(
 
 /// <summary>A standing caravan route of the player.</summary>
 [MessagePackObject]
-public sealed record PlayRouteView([property: Key(0)] int Index, [property: Key(1)] int From, [property: Key(2)] int To, [property: Key(3)] int Good, [property: Key(4)] int Amount, [property: Key(5)] bool OnTheRoad, [property: Key(6)] int[]? Path = null);
+public sealed record PlayRouteView([property: Key(0)] int Index, [property: Key(1)] int From, [property: Key(2)] int To, [property: Key(3)] int Good, [property: Key(4)] int Amount, [property: Key(5)] bool OnTheRoad, [property: Key(6)] int[]? Path = null, [property: Key(7)] bool FoodSupply = false, [property: Key(8)] string? SupplyStatus = null);
 
 /// <summary>
 /// Another civilization as the player knows it. At war (ADR 0030): <c>Favour</c> is how much the course of the war favours us, percent
@@ -548,6 +548,9 @@ public enum PlayCommandKind
 
     /// <summary>Accept building supplies offer <c>A</c>. In a save, <c>A</c>, <c>Col</c> and <c>Row</c> describe the original building.</summary>
     SendBuildingSupplies = 49,
+
+    /// <summary>A regular food supply route from settlement <c>A</c> to settlement <c>B</c>.</summary>
+    FoodSupplyRoute = 50,
 }
 
 /// <summary>Client → server: a command of the new game. Refusals come back as <see cref="CommandRejectedMessage"/>.</summary>

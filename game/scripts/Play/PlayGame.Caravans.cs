@@ -244,6 +244,47 @@ public partial class PlayGame
         RouteListItems(v, c, here, items);
     }
 
+    private void OpenFoodSupply(int settlement)
+    {
+        _carHere = settlement;
+        OpenWindow("Food supply", toggle: false);
+    }
+
+    private void FoodSupplyItems(PlayViewMessage v, PlayContentMessage c, List<UiItem> items)
+    {
+        PlaySettlementView? target = v.Settlements.FirstOrDefault(s => s.Id == _carHere && s.Civ == v.Civ && s.Stock is not null);
+        int food = c.Goods.ToList().FindIndex(g => g.Key == "food");
+        if (target is null || food < 0)
+        {
+            items.Add(new LineItem("Select one of our settlements first.", UiKit.Muted, 14));
+            return;
+        }
+
+        items.Add(new SectionItem($"Supply {target.Name}"));
+        items.Add(new LineItem($"Food in store: {UiKit.Num(target.Stock![food])} · Next ration: {UiKit.Num(target.RationFood)}", UiKit.Text, 14));
+        PlayRouteView? active = v.Routes?.FirstOrDefault(r => r.FoodSupply && r.To == target.Id);
+        if (active is not null)
+        {
+            string source = v.Settlements.FirstOrDefault(s => s.Id == active.From)?.Name ?? "?";
+            items.Add(new LineItem($"Supplied from {source} · {active.SupplyStatus}", UiKit.Good, 14));
+            items.Add(new ActItem("End food supply", () => _session?.Play(PlayCommandKind.EndRoute, active.Index),
+                "A delivery already on the road still finishes its trip."));
+            return;
+        }
+
+        items.Add(new LineItem("Choose a source. The route uses each settlement's current ration needs and leaves a reserve at the source.", UiKit.Muted, 14));
+        foreach (PlaySettlementView source in v.Settlements.Where(s => s.Civ == v.Civ && s.Id != target.Id && s.Stock is not null)
+            .OrderBy(s => Dist(s, target)).ThenBy(s => s.Id))
+        {
+            bool available = !target.Besieged && !source.Besieged;
+            items.Add(new ActItem($"Supply from {source.Name}",
+                () => _session?.Play(PlayCommandKind.FoodSupplyRoute, source.Id, b: target.Id),
+                $"Food in store: {UiKit.Num(source.Stock![food])} · Next ration: {UiKit.Num(source.RationFood)} · About {Dist(source, target)} hexes"
+                + (available ? "" : "\nA settlement is under siege."), available));
+            items.Add(new LineItem($"In store: {UiKit.Num(source.Stock![food])} · Next ration: {UiKit.Num(source.RationFood)}", UiKit.Muted, 13));
+        }
+    }
+
     // The routes from and to this settlement, each with a button to end it.
     private void RouteListItems(PlayViewMessage v, PlayContentMessage c, PlaySettlementView here, List<UiItem> items)
     {
@@ -259,7 +300,8 @@ public partial class PlayGame
             int index = r.Index;
             string a = v.Settlements.FirstOrDefault(x => x.Id == r.From)?.Name ?? "?";
             string b = v.Settlements.FirstOrDefault(x => x.Id == r.To)?.Name ?? "?";
-            items.Add(new ActItem($"End: {r.Amount} {c.Goods[r.Good].Name.ToLowerInvariant()} {a} → {b}" + (r.OnTheRoad ? " (on the road)" : ""),
+            string cargo = r.FoodSupply ? "Food supply" : $"{r.Amount} {c.Goods[r.Good].Name.ToLowerInvariant()}";
+            items.Add(new ActItem($"End: {cargo}: {a} → {b}" + (r.OnTheRoad ? " (on the road)" : ""),
                 () => _session!.Play(PlayCommandKind.EndRoute, index), "The caravan on the road finishes its trip; no new trips.", Accent: UiKit.Warn));
         }
     }

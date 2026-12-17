@@ -1024,6 +1024,7 @@ public sealed partial class PlayHost : IDisposable
         PlayCommandKind.AnswerBarter => new AnswerBarterCommand(civ, m.A, m.Flag),
         PlayCommandKind.SendCaravan => new SendCaravanCommand(civ, m.A, m.B, m.Col, m.C * SimContent.One),
         PlayCommandKind.Route => new RouteCommand(civ, m.A, m.B, m.Col, m.C * SimContent.One, Cells(m.Cells), m.Row * SimContent.One, m.D * SimContent.One),
+        PlayCommandKind.FoodSupplyRoute => new FoodSupplyRouteCommand(civ, m.A, m.B),
         PlayCommandKind.EndRoute => new EndRouteCommand(civ, m.A),
         PlayCommandKind.BringMaterials => new BringMaterialsCommand(civ, m.A),
         PlayCommandKind.TakeSettlement => new TakeSettlementCommand(civ, m.A, (TakeChoice)m.B),
@@ -2007,7 +2008,7 @@ public sealed partial class PlayHost : IDisposable
             TradeRoute r = _game.Routes[i];
             if ((r.Civ == civ || civ < 0) && !r.Ended) // the whole map: every civilization's routes (observer full view)
             {
-                list.Add(new PlayRouteView(i, r.From, r.To, r.Good, (int)(r.Amount / SimContent.One), r.Caravan >= 0, r.Path.Count > 0 ? Pairs(r.Path, 0) : null));
+                list.Add(new PlayRouteView(i, r.From, r.To, r.Good, (int)(r.Amount / SimContent.One), r.Caravan >= 0, r.Path.Count > 0 ? Pairs(r.Path, 0) : null, r.FoodSupply, r.FoodSupply ? _game.FoodSupplyStatus(r) : null));
             }
         }
 

@@ -15,6 +15,9 @@ public sealed record SendCaravanCommand(int Civ, int From, int To, int Good, lon
 /// </summary>
 public sealed record RouteCommand(int Civ, int From, int To, int Good, long Amount, int[]? Path = null, long KeepAtSource = 0, long UntilTargetHas = 0) : SimCommand(Civ);
 
+/// <summary>Keep another settlement supplied with food according to its current ration needs.</summary>
+public sealed record FoodSupplyRouteCommand(int Civ, int From, int To) : SimCommand(Civ);
+
 /// <summary>Send porters with the materials a construction is still missing (after porters were killed on the way).</summary>
 public sealed record BringMaterialsCommand(int Civ, int Building) : SimCommand(Civ);
 
@@ -591,7 +594,7 @@ public sealed partial class SimGame
         }
     }
 
-    private string? AddRoute(Civ civ, int from, int to, int good, long amount, int[]? drawn = null, long keep = 0, long until = 0)
+    private string? AddRoute(Civ civ, int from, int to, int good, long amount, int[]? drawn = null, long keep = 0, long until = 0, bool foodSupply = false)
     {
         if ((uint)from >= (uint)Settlements.Count || (uint)to >= (uint)Settlements.Count || Settlements[from].Civ != civ.Id || Settlements[to].Civ != civ.Id || from == to)
         {
@@ -620,7 +623,30 @@ public sealed partial class SimGame
             return $"We keep at most {Content.RoutesPerSettlement} routes per settlement ({most}); end one first.";
         }
 
-        var route = new TradeRoute { Civ = civ.Id, From = from, To = to, Good = good, Amount = amount, KeepAtSource = Math.Max(0, keep), UntilTargetHas = Math.Max(0, until) };
+        if (foodSupply)
+        {
+            foreach (TradeRoute existing in Routes)
+            {
+                if (existing.Civ == civ.Id && existing.To == to && existing.FoodSupply && !existing.Ended)
+                {
+                    return "This settlement already has a food supply route. End it before choosing a new source.";
+                }
+            }
+
+            Settlement source = Settlements[from];
+            Settlement target = Settlements[to];
+            if (source.Abandoned || target.Abandoned || source.Besieged || target.Besieged)
+            {
+                return "A supply route needs two inhabited settlements outside siege.";
+            }
+
+            if (!FindPath(NearestStore(source, target.Center), NearestStore(target, source.Center), _wayCheck, civ: civ.Id))
+            {
+                return $"No land route from {source.Name} to {target.Name}.";
+            }
+        }
+
+        var route = new TradeRoute { Civ = civ.Id, From = from, To = to, Good = good, Amount = amount, KeepAtSource = Math.Max(0, keep), UntilTargetHas = Math.Max(0, until), FoodSupply = foodSupply };
         if (drawn is { Length: > 0 })
         {
             var check = new List<int>();
@@ -665,6 +691,17 @@ public sealed partial class SimGame
                 continue;
             }
 
+            if (route.FoodSupply)
+            {
+                long food = FoodSupplyLoad(civ, Settlements[route.From], Settlements[route.To], out _);
+                if (food >= SimContent.One)
+                {
+                    SendCaravan(civ, route.From, route.To, Content.Food, food, r);
+                }
+
+                continue;
+            }
+
             // A trip leaves when at least ten units can go above what the source keeps, while the target is below its limit.
             long spare = Settlements[route.From].Stock[route.Good] - route.KeepAtSource;
             bool wanted = route.UntilTargetHas <= 0 || Settlements[route.To].Stock[route.Good] < route.UntilTargetHas;
@@ -673,6 +710,70 @@ public sealed partial class SimGame
                 SendCaravan(civ, route.From, route.To, route.Good, Math.Min(route.Amount, spare), r);
             }
         }
+    }
+
+    /// <summary>Shows what a regular food supply route is doing or why it is waiting.</summary>
+    public string FoodSupplyStatus(TradeRoute route)
+    {
+        if (route.Caravan >= 0)
+        {
+            return Units[route.Caravan].Job == CarrierJob.Returning ? "Carrier returning" : "Delivery on the road";
+        }
+
+        _ = FoodSupplyLoad(Civs[route.Civ], Settlements[route.From], Settlements[route.To], out string status);
+        return status;
+    }
+
+    private long FoodSupplyLoad(Civ civ, Settlement source, Settlement target, out string status)
+    {
+        if (source.Besieged || target.Besieged)
+        {
+            status = "Waiting for the siege to end";
+            return 0;
+        }
+
+        if (source.People < 2)
+        {
+            status = "Too few people at the source to send a carrier";
+            return 0;
+        }
+
+        int food = Content.Food;
+        long sourceRation = source.Eating * Content.Rations.EveryTicks / SimContent.TicksPerMinute;
+        long targetRation = target.Eating * Content.Rations.EveryTicks / SimContent.TicksPerMinute;
+        long spare = source.Stock[food] - (sourceRation * Content.Rations.SupplyReserveRations);
+        long targetStock = Math.Min(target.Capacity[food], targetRation * Content.Rations.SupplyTargetRations);
+        long missing = targetStock - target.Stock[food];
+        if (missing < Math.Min(targetRation, targetStock) || missing < SimContent.One)
+        {
+            status = "Destination has enough food for now";
+            return 0;
+        }
+
+        // Include ordinary caravans so the supply route does not fill the same shortfall again.
+        foreach (int id in civ.Units)
+        {
+            Unit unit = Units[id];
+            if (unit.Job == CarrierJob.ToSettlement && unit.Target == target.Id && unit.Cargo is { } cargo)
+            {
+                missing -= cargo[food];
+            }
+        }
+
+        if (missing < SimContent.One)
+        {
+            status = "Food is already on the way";
+            return 0;
+        }
+
+        if (spare < SimContent.One)
+        {
+            status = "Source is keeping food for its own rations";
+            return 0;
+        }
+
+        status = "Preparing the next delivery";
+        return Math.Min(spare, missing);
     }
 
     // A trade between two civilizations: each side's caravan carries its part to the nearest settlement of the other.
