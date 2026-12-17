@@ -25,7 +25,8 @@ public sealed record PlayBuildingInfo(
     [property: Key(12)] string[]? Groups = null,
     [property: Key(13)] int Size = 1,
     [property: Key(14)] int UpgradesTo = 0,
-    [property: Key(15)] int Carriers = 0);
+    [property: Key(15)] int Carriers = 0,
+    [property: Key(16)] bool NeedsDeposit = false);
 
 /// <summary>A unit kind of the new game.</summary>
 [MessagePackObject]
@@ -348,7 +349,17 @@ public sealed record PlayViewMessage(
     [property: Key(55)] int PickMaxHexes = 0,
     [property: Key(56)] int[]? Signs = null,
     [property: Key(57)] int SignRadius = 0,
-    [property: Key(58)] bool Spectator = false) : IProtocolMessage;
+    [property: Key(58)] bool Spectator = false,
+    [property: Key(59)] IReadOnlyList<PlayBuildingOrder>? BuildingOrders = null) : IProtocolMessage;
+
+/// <summary>An assisted construction order waiting for a track or shipment.</summary>
+[MessagePackObject]
+public sealed record PlayBuildingOrder(
+    [property: Key(0)] int Col,
+    [property: Key(1)] int Row,
+    [property: Key(2)] int Type,
+    [property: Key(3)] int Settlement,
+    [property: Key(4)] string Status);
 
 /// <summary>One step of the tutorial (E6, 2026-11-20): what to do, whether it is done, the building key to highlight ("" = none).</summary>
 [MessagePackObject]
@@ -566,7 +577,9 @@ public sealed record BuildingSuppliesOfferMessage(
     [property: Key(0)] int Id,
     [property: Key(1)] string Building,
     [property: Key(2)] string Destination,
-    [property: Key(3)] IReadOnlyList<BuildingSupplyLine> Loads) : IProtocolMessage;
+    [property: Key(3)] IReadOnlyList<BuildingSupplyLine> Loads,
+    [property: Key(4)] int[]? Track = null,
+    [property: Key(5)] string? TrackCost = null) : IProtocolMessage;
 
 /// <summary>Client → server: the tutorial's task list on or off for this game (kept in its saves).</summary>
 [MessagePackObject]

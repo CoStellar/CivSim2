@@ -60,6 +60,14 @@ public partial class PlayGame
             }
         }
 
+        foreach (PlayBuildingOrder order in v.BuildingOrders ?? [])
+        {
+            if (order.Col == sel.Col && order.Row == sel.Row && !v.Spectator)
+            {
+                items.Add(new LineItem($"{c.Buildings[order.Type].Name} ordered. {order.Status}.", UiKit.Warn, 14));
+            }
+        }
+
         // Up to four buildings share a hex: each gets its own block, in the order of its places.
         var here = v.Buildings.Where(b => b.Col == sel.Col && b.Row == sel.Row).OrderBy(b => System.Numerics.BitOperations.TrailingZeroCount(b.Slots)).ToList();
         if (here.Count > 0)
@@ -90,6 +98,14 @@ public partial class PlayGame
             items.Add(new ActItem("Take it", () => _session!.Play(PlayCommandKind.TakeSettlement, sid, b: 0), "It becomes ours, with its people and buildings.", Accent: UiKit.Good));
             items.Add(new ActItem("Sack it", () => _session!.Play(PlayCommandKind.TakeSettlement, sid, b: 1), "We carry off half its goods; it stays theirs and cannot be besieged for a while."));
             items.Add(new ActItem("Raze it", () => _session!.Play(PlayCommandKind.TakeSettlement, sid, b: 2), "It becomes a ruin; its people flee to their nearest settlement.", Accent: UiKit.Bad));
+        }
+
+        foreach (PlayBuildingOrder order in v.BuildingOrders ?? [])
+        {
+            if (order.Settlement == s.Id && mine && !v.Spectator)
+            {
+                items.Add(new ActItem($"{c.Buildings[order.Type].Name}: {order.Status}", () => Focus(order.Col, order.Row), "Show the construction site."));
+            }
         }
 
         if (s.Besieged)

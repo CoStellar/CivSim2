@@ -983,7 +983,7 @@ public sealed partial class PlayHost : IDisposable
     private SimCommand ToCommand(int civ, PlayCommandMessage m) => m.Kind switch
     {
         PlayCommandKind.Build => new BuildCommand(civ, _game.Geo.Index(_game.Geo.Wrap(m.Col, m.Row)), m.A),
-        PlayCommandKind.SendBuildingSupplies => new SendBuildingSuppliesCommand(civ, _game.Geo.Index(_game.Geo.Wrap(m.Col, m.Row)), m.A),
+        PlayCommandKind.SendBuildingSupplies => new SendBuildingSuppliesCommand(civ, _game.Geo.Index(_game.Geo.Wrap(m.Col, m.Row)), m.A, StartBuilding: m.Flag),
         PlayCommandKind.PauseConstruction => new PauseConstructionCommand(civ, m.A, m.Flag),
         PlayCommandKind.Stop => new StopBuildingCommand(civ, m.A, m.Flag),
         PlayCommandKind.Priority => new PriorityCommand(civ, m.A, m.Flag),
@@ -1150,7 +1150,7 @@ public sealed partial class PlayHost : IDisposable
         var buildings = new List<PlayBuildingInfo>();
         foreach (BuildingType t in content.Buildings)
         {
-            buildings.Add(new PlayBuildingInfo(t.Id, t.Key, t.Name, t.Workers, t.Price, t.BuildTicks / SimContent.TicksPerSecond, t.Produces, t.Consumes, t.Housing, t.Storage, t.Id == 0 ? "" : _game.Needs(t), t.Tech, t.Groups, t.Size, t.UpgradesTo, Carriers(content, t)));
+            buildings.Add(new PlayBuildingInfo(t.Id, t.Key, t.Name, t.Workers, t.Price, t.BuildTicks / SimContent.TicksPerSecond, t.Produces, t.Consumes, t.Housing, t.Storage, t.Id == 0 ? "" : _game.Needs(t), t.Tech, t.Groups, t.Size, t.UpgradesTo, Carriers(content, t), t.OrDeposit > 0));
         }
 
         var levels = new List<PlayLevelInfo>();
@@ -1750,7 +1750,12 @@ public sealed partial class PlayHost : IDisposable
             TutorialOn: _options.Tutorial, PickNoLimit: _game.PickWaitsForPlayers,
             PickMaxHexes: _game.Picking ? _game.Content.StartPhase.NeighbourMaxHexes + _game.Content.StartPhase.BlockFuzz : 0,
             Signs: SignsFor(civ),
-            SignRadius: _game.Content.Lodes.SignRadius);
+            SignRadius: _game.Content.Lodes.SignRadius,
+            BuildingOrders: [.. _game.PendingBuildings(civId).Select(order =>
+            {
+                HexCoord hex = _game.Geo.FromIndex(order.Cell);
+                return new PlayBuildingOrder(hex.Col, hex.Row, order.Type, order.Home, order.Status);
+            })]);
     }
 
     // E9 (2026-11-20): people the materials of a building take from home while porters carry them (as NewCarrier counts them).
@@ -2173,7 +2178,9 @@ public sealed partial class PlayHost : IDisposable
         client.BuildingSupplies = new PendingBuildingSupplies(id, build, plan);
         client.Connection.Send(new BuildingSuppliesOfferMessage(id, _game.Content.Buildings[build.Type].Name,
             _game.Settlements[plan.To].Name, [.. plan.Loads.Select(load =>
-                new BuildingSupplyLine(_game.Settlements[load.From].Name, _game.Content.Goods[load.Good].Name, load.Amount))]));
+                new BuildingSupplyLine(_game.Settlements[load.From].Name, _game.Content.Goods[load.Good].Name, load.Amount))],
+            plan.Track is { } track ? Pairs(track, 0) : null,
+            plan.TrackPrice is { } cost ? _game.PriceText(cost) : null));
         return true;
     }
 
@@ -2187,7 +2194,7 @@ public sealed partial class PlayHost : IDisposable
 
         client.BuildingSupplies = null; // a confirmation can only be used once
         BuildCommand build = offer.Build;
-        string? why = _game.Apply(new SendBuildingSuppliesCommand(build.Civ, build.Cell, build.Type, offer.Plan));
+        string? why = _game.Apply(new SendBuildingSuppliesCommand(build.Civ, build.Cell, build.Type, offer.Plan, StartBuilding: true));
         if (why is not null)
         {
             if (!OfferBuildingSupplies(client, build))
@@ -2199,8 +2206,8 @@ public sealed partial class PlayHost : IDisposable
         }
 
         HexCoord hex = _game.Geo.FromIndex(build.Cell);
-        RecordOrder(client, new PlayCommandMessage(confirmation.Sequence, PlayCommandKind.SendBuildingSupplies, build.Type, hex.Col, hex.Row, false));
-        _news.Add((client.Civ, $"Supplies are on their way to {_game.Settlements[offer.Plan.To].Name}. Place the building again once they arrive."));
+        RecordOrder(client, new PlayCommandMessage(confirmation.Sequence, PlayCommandKind.SendBuildingSupplies, build.Type, hex.Col, hex.Row, true));
+        _news.Add((client.Civ, $"{_game.Content.Buildings[build.Type].Name} ordered for {_game.Settlements[offer.Plan.To].Name}. Construction starts when the materials and access are ready."));
     }
 
     private sealed class PlayClient(IConnection connection, int cells)

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using CivSim.Core.Map;
 using CivSim.Protocol;
@@ -45,13 +46,12 @@ public sealed class PlayBuildingSuppliesTests
         Assert.IsType<CommandRejectedMessage>(Send(host, client, build with { Sequence = 4 }));
         Assert.Equal(2, host.Game.Units.Count);
 
-        for (int i = 0; i < 2500 && target.Stock[wood] < 2000; i++)
+        int site = host.Game.Geo.Index(host.Game.Geo.Wrap(build.Col, build.Row));
+        for (int i = 0; i < 2500 && host.Game.BuildingAt[site] < 0; i++)
         {
             host.Game.Tick();
         }
 
-        Assert.True(target.Stock[wood] >= 2000, "Both shipments should arrive.");
-        Assert.Null(Send(host, client, build with { Sequence = 5 }));
         Assert.Equal(target.Id, Assert.Single(host.Game.Buildings, b => b.Civ == target.Civ).Settlement);
     }
 
@@ -78,6 +78,144 @@ public sealed class PlayBuildingSuppliesTests
         Assert.Equal(900, second.Stock[wood]);
         Assert.Equal(300, target.Stock[wood]);
         Assert.Empty(host.Game.Units);
+    }
+
+    [Trait("Category", "Slow")]
+    [Fact]
+    public void KnownOreOutsideTheBorderCanOrderATrackAndAMineTogether()
+    {
+        using PlayHost host = NewHost();
+        SimGame game = host.Game;
+        Civ civ = game.Civs[0];
+        Settlement home = game.Settlements[civ.Settlements[0]];
+        BuildingType mine = game.Content.Buildings.Single(b => b.Key == "iron_mine");
+        Array.Fill(civ.Known, true);
+        Array.Fill(civ.KnownTech, true);
+        Array.Fill(civ.RockSeen, (byte)1);
+        Array.Fill(home.Stock, 100 * SimContent.One);
+        civ.Era = 3;
+
+        int site = -1;
+        BuildingSupplyPlan? plan = null;
+        for (int cell = 0; cell < game.Geo.CellCount && plan is null; cell++)
+        {
+            if (game.OwnerAt[cell] >= 0 || game.Geo.Distance(game.Geo.FromIndex(home.Center), game.Geo.FromIndex(cell)) != 4
+                || game.Content.World.Biomes[game.Map.Biome[cell]].IsWater)
+            {
+                continue;
+            }
+
+            ushort old = game.Map.Deposit[cell];
+            game.Map.Deposit.Set(cell, (ushort)mine.OrDeposit);
+            plan = game.PlanBuildingSupplies(civ.Id, cell, mine.Id);
+            if (plan is null)
+            {
+                game.Map.Deposit.Set(cell, old);
+            }
+            else
+            {
+                site = cell;
+            }
+        }
+
+        Assert.NotNull(plan?.Track);
+        Assert.Equal(-1, game.HomeOf(civ, site));
+        HexCoord hex = game.Geo.FromIndex(site);
+        IConnection client = Connect(host);
+        var build = new PlayCommandMessage(1, PlayCommandKind.Build, mine.Id, hex.Col, hex.Row, false);
+        BuildingSuppliesOfferMessage offer = Assert.IsType<BuildingSuppliesOfferMessage>(Send(host, client, build));
+        Assert.NotEmpty(offer.Track!);
+        Assert.NotEmpty(offer.TrackCost!);
+        Assert.Empty(game.RoadProjects);
+
+        Assert.Null(Send(host, client, new PlayCommandMessage(2, PlayCommandKind.SendBuildingSupplies, offer.Id, 0, 0, false)));
+        RoadProject road = Assert.Single(game.RoadProjects);
+        Assert.Equal(-1, game.BuildingAt[site]);
+        for (int i = 0; i < 2500 && game.BuildingAt[site] < 0; i++)
+        {
+            game.Tick();
+        }
+
+        Assert.True(road.Over);
+        Assert.All(road.Cells, cell => Assert.True(game.RoadAt[cell] > 0));
+        Assert.True(game.BuildingAt[site] >= 0);
+        Assert.Equal(home.Id, game.Buildings[game.BuildingAt[site]].Settlement);
+    }
+
+    [Trait("Category", "Slow")]
+    [Fact]
+    public void ApprovedConstructionStillStartsAfterLoadingASave()
+    {
+        string name = "pending construction " + Guid.NewGuid().ToString("N");
+        string data = Path.Combine(Path.GetTempPath(), name);
+        const string Scenario = "pending-construction";
+        string save = PlaySaves.PathOf(name);
+        try
+        {
+            string source = CivSim.Data.ContentLoader.DefaultDirectory;
+            foreach (string file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
+            {
+                string copy = Path.Combine(data, Path.GetRelativePath(source, file));
+                Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
+                File.Copy(file, copy);
+            }
+
+            string scenarios = SimScenario.Folder(data);
+            Directory.CreateDirectory(scenarios);
+            File.WriteAllText(Path.Combine(scenarios, Scenario + ".json"), """
+                {
+                  "name": "Construction supply replay",
+                  "seed": 44,
+                  "width": 28,
+                  "height": 18,
+                  "civilizations": 2,
+                  "revealMap": true,
+                  "civs": [
+                    { "era": "neolithic", "people": 30, "stock": { "wood": 0 }, "settlements": 1 },
+                    { "ai": false }
+                  ]
+                }
+                """);
+            using PlayHost host = PlayHost.Create(new PlayOptions(0) { Scenario = Scenario }, data);
+            host.AutosaveOn = false;
+            SimGame game = host.Game;
+            Civ civ = game.Civs[0];
+            Settlement home = game.Settlements[civ.Settlements[0]];
+            BuildingType hut = game.Content.Buildings.Single(b => b.Key == "hut");
+            int cell = home.Cells.First(i => game.CannotBuild(civ, i, hut, checkPrice: false) is null);
+            HexCoord hex = game.Geo.FromIndex(cell);
+            IConnection client = Connect(host);
+            var build = new PlayCommandMessage(1, PlayCommandKind.Build, hut.Id, hex.Col, hex.Row, false);
+            BuildingSuppliesOfferMessage offer = Assert.IsType<BuildingSuppliesOfferMessage>(Send(host, client, build));
+            Assert.Null(Send(host, client, new PlayCommandMessage(2, PlayCommandKind.SendBuildingSupplies, offer.Id, 0, 0, false)));
+            host.RunTicks(10, viewEvery: 0);
+            Assert.Single(game.PendingBuildings(civ.Id));
+            client.Send(new SaveGameRequestMessage(name));
+            host.RunTicks(0);
+            Assert.True(client.TryReceive(out IProtocolMessage? saved) && saved is SaveGameResultMessage { Saved: true });
+
+            using PlayHost loaded = PlayHost.Create(new PlayOptions(0) { LoadPath = save }, data);
+            loaded.AutosaveOn = false;
+            loaded.RunTicks(0);
+            Assert.Equal(host.StateHash, loaded.StateHash);
+            Assert.Single(loaded.Game.PendingBuildings(civ.Id));
+            for (int i = 0; i < 2500 && loaded.Game.BuildingAt[cell] < 0; i++)
+            {
+                loaded.RunTicks(1, viewEvery: 0);
+            }
+
+            Assert.True(loaded.Game.BuildingAt[cell] >= 0);
+            Assert.Empty(loaded.Game.PendingBuildings(civ.Id));
+        }
+        finally
+        {
+            if (Directory.Exists(data))
+            {
+                Directory.Delete(data, recursive: true);
+            }
+
+            File.Delete(save);
+        }
     }
 
     private static PlayHost NewHost() => PlayHost.Create(new PlayOptions(3, 28, 18, 2) { StartPhase = false });

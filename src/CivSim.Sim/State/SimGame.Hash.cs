@@ -20,6 +20,25 @@ public sealed partial class SimGame
 
         Add(roads);
         HashPeace(Add);
+        foreach (BuildingOrder order in _buildingOrders)
+        {
+            Add(order.Civ);
+            Add(order.Cell);
+            Add(order.Type);
+            Add(order.Home);
+            if (order.Track is { } track)
+            {
+                Add(track.Next);
+                Add(track.Paid ? 1 : 0);
+                Add(track.DoneTick);
+                foreach (int cell in track.Cells)
+                {
+                    Add(cell);
+                }
+            }
+
+            Add(-1);
+        }
         foreach (Civ c in Civs)
         {
             Add(c.People);
