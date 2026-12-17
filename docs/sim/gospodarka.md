@@ -42,10 +42,10 @@ ekran: `game/scripts/Play/`. Testy: `tests/CivSim.Sim.Tests`, `tests/CivSim.Test
 | Budynek | Praca | Co daje (na pracownika na minutę) | Gdzie |
 | --- | --- | --- | --- |
 | Szałas zbieraczy | 3 | 4 jedzenia i 1 drewna (×2 na dzikim zbożu; zimą jeszcze ×0,5) | lądy z roślinnością |
-| Szałas myśliwych | 3 | 3 jedzenia, 1 skóra (×2 przy zwierzynie) | trawy, lasy, tundra |
+| Szałas myśliwych | 3 | 3 jedzenia, 1,25 skóry (×2 przy zwierzynie) | trawy, lasy, tundra |
 | Chata rybacka | 2 | 5 jedzenia (×2 przy rybach) | woda obok |
-| Drwal | 3 | 4 drewna | lasy, bagna |
-| Kamieniołom | 4 | 2 kamienia (×2 na wzgórzach i w górach, ×2 na złożu kamienia) | wszędzie |
+| Drwal | 3 | 4,5 drewna | lasy, bagna |
+| Kamieniołom | 4 | 2,5 kamienia (×2 na wzgórzach i w górach, ×2 na złożu kamienia) | wszędzie |
 | Glinianka | 3 | 3 gliny | woda obok albo złoże gliny |
 | Wytwórca narzędzi | 2 | 1 narzędzie z 2 kamieni i 1 drewna | wszędzie |
 | Chaty (Dwellings) | – | 8 domów (+2 z Shelters) | wszędzie |

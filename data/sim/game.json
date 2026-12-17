@@ -704,7 +704,7 @@
       ],
       "orTrees": true,
       "produces": {
-        "wood": 4
+        "wood": 4.5
       },
       "groups": [
         "tools"
@@ -769,7 +769,7 @@
       },
       "buildSeconds": 20,
       "produces": {
-        "stone": 2
+        "stone": 2.5
       },
       "bonusRelief": [
         "hills",
@@ -830,7 +830,7 @@
       ],
       "produces": {
         "food": 3,
-        "hides": 1
+        "hides": 1.25
       },
       "bonusDeposit": "game",
       "bonusPercent": 100,

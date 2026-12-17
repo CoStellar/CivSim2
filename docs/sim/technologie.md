@@ -19,7 +19,7 @@ Liczy się do progu: 7 technologii zwykłych i ulepszenia; podstawowe nie.
 - **Wymaga:** znana od startu. **Cena:** nic. **Czas:** 0 s.
 - **Opis w grze:** Gatherers' huts and woodcutters; the people of a settlement can gather food, wood and stone around it.
 - Budynek: **Gatherers' hut** (koszt 15 wood, 12 s): 3 miejsc pracy, każdy pracownik na minutę: 4 food, 1 wood; zimą jeszcze 50%; 2 miejsca na heksie; na złożu +100%
-- Budynek: **Woodcutter** (koszt 15 wood, 12 s): 3 miejsc pracy, każdy pracownik na minutę: 4 wood; 2 miejsca na heksie
+- Budynek: **Woodcutter** (koszt 15 wood, 12 s): 3 miejsc pracy, każdy pracownik na minutę: 4,5 wood; 2 miejsca na heksie
 - Jednostka: **Porters** (1 os., koszt nic, 0 s, wysyłani przez grę (nie szkoli się ich))
 - Jednostka: **Residents** (10 os., koszt nic, 3 s, siła 5, mieszkańcy, bez technologii, tylko do obrony)
 
@@ -65,14 +65,14 @@ Liczy się do progu: 7 technologii zwykłych i ulepszenia; podstawowe nie.
 
 - **Wymaga:** Foraging 20 pkt. **Cena:** 40 food, 20 wood. **Czas:** 30 s.
 - **Opis w grze:** Quarries, toolmakers.
-- Budynek: **Quarry** (koszt 25 wood, 20 s): 4 miejsc pracy, każdy pracownik na minutę: 2 stone; cały heks; na złożu +100%; na hills/mountains +100%
+- Budynek: **Quarry** (koszt 25 wood, 20 s): 4 miejsc pracy, każdy pracownik na minutę: 2,5 stone; cały heks; na złożu +100%; na hills/mountains +100%
 - Budynek: **Toolmaker** (koszt 30 wood, 20 stone, 25 s): 2 miejsc pracy, każdy pracownik na minutę: 1 tools z 2 stone, 1 wood; 1 miejsce na heksie; na złożu +50%
 
 ### Hunting — jedzenie
 
 - **Wymaga:** Foraging 15 pkt. **Cena:** 30 food, 20 wood. **Czas:** 25 s.
 - **Opis w grze:** Hunters' lodges; hunters with spears and slings.
-- Budynek: **Hunters' lodge** (koszt 20 wood, 15 s): 3 miejsc pracy, każdy pracownik na minutę: 3 food, 1 hides; 2 miejsca na heksie; na złożu +100%
+- Budynek: **Hunters' lodge** (koszt 20 wood, 15 s): 3 miejsc pracy, każdy pracownik na minutę: 3 food, 1,25 hides; 2 miejsca na heksie; na złożu +100%
 - Jednostka: **Hunters** (8 os., koszt 20 food, 10 wood, 10 s, siła 6, strzela na 2, zmienia się: z Archery w archers)
 
 ### Shelters — budownictwo
