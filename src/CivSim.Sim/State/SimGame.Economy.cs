@@ -431,8 +431,19 @@ public sealed partial class SimGame
     public bool FoodStopsGrowth(Settlement s)
     {
         ArgumentNullException.ThrowIfNull(s);
-        long ration = s.Eating * Content.Rations.EveryTicks / SimContent.TicksPerMinute;
+        long ration = RationFood(s);
         return s.Rate[Content.Food] <= 0 && s.Stock[Content.Food] < Content.GrowthStopRations * ration;
+    }
+
+    private int PopulationLossPercent(Civ civ, Settlement s)
+    {
+        int sick = civ.Event >= 0 ? Content.Events[civ.Event].LosePercentPerMinute * Harm(civ, Content.Events[civ.Event].Key) / 100 : 0;
+        if (sick > 0 && Content.Events[civ.Event].Key == "epidemic")
+        {
+            sick = sick * Math.Max(0, 100 - s.EpidemicResist) / 100;
+        }
+
+        return sick;
     }
 
     // People grow toward the housing while there is food and die off while there is none.
@@ -448,11 +459,7 @@ public sealed partial class SimGame
             }
 
             long perMinute; // hundredths of a person
-            int sick = civ.Event >= 0 ? Content.Events[civ.Event].LosePercentPerMinute * Harm(civ, Content.Events[civ.Event].Key) / 100 : 0;
-            if (sick > 0 && Content.Events[civ.Event].Key == "epidemic")
-            {
-                sick = sick * Math.Max(0, 100 - s.EpidemicResist) / 100;
-            }
+            int sick = PopulationLossPercent(civ, s);
             if (sick > 0)
             {
                 perMinute = -Math.Max(SimContent.One, s.People * sick);
@@ -482,6 +489,10 @@ public sealed partial class SimGame
             {
                 s.GrowthStopped = false;
                 perMinute = Math.Max(Content.MinGrowthPerMinute * SimContent.One, s.People * (Content.GrowthPercentPerMinute + Bonus(civ, EffectKind.Growth, "*") + s.GrowthBonus));
+                if (s.GrowthSupportUntil > Ticks && GrowthSupportBlocked(s) is null)
+                {
+                    perMinute += perMinute * Content.GrowthSupport.BonusPercent / 100;
+                }
             }
             else
             {

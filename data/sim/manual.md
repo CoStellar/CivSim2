@@ -64,6 +64,8 @@ Everything in the game can be done with the mouse. The keys below do the same fa
 | Esc | Cancel what is going on, close the window, unselect. With nothing open, Esc twice: the menu (save first with F5).
 
 ## Building
+If a settlement lacks materials for a building and our other settlements can supply them, placing the building opens a delivery offer. Check where the goods come from and confirm the order. The building starts once the materials arrive. On a suitable known deposit outside your borders, a mine can be ordered together with a track connected to a settlement.
+
 | Tab / Shift + Tab | The next or previous tab of the building bar.
 | Z, X, C, V, B | The slots of the bar from the left (then N, M and the keys , . /).
 | Left click on a green hex | Build there. Hold Shift to place more of the same.
@@ -123,6 +125,8 @@ Winter comes every 8 minutes and lasts 2: everybody works at half speed and gath
 # Settlements and people
 - **Levels:** Camp, Village, Town, City. Each level gives more land around the centre, homes and storage. Upgrade a settlement in its panel when it has the people, the technology and the goods (Village: Agriculture and 40 people; Town: Code of laws, Masonry and 150 people; City: Civil service, Construction and 400 people).
 - **Goods missing for an upgrade** come by caravan from our other settlements by themselves.
+- **Support growth:** spend one ration's worth of food for 50% faster population growth for three minutes. The settlement needs free housing and enough food to keep two rations in reserve. The bonus pauses if food or housing runs short, and the timer continues.
+- **Regular food supply:** open “Food supply...” in the receiving settlement's panel and choose a source. Caravans top up the receiving store as its population and units change. The source keeps food for its own next two rations. You can end the route from the same panel.
 - **Moving goods between settlements:** in a settlement's panel, "Send goods..." or "Ask for goods...". The window asks step by step: which of our settlements, which good (with how much it has), how much, then one caravan or a standing route (it keeps carrying while the source keeps enough). A "needs" alert in the panel has "Ask for ..." with the good already chosen.
 - **New settlements:** research Migration, train Settlers and send them at least 5 hexes from any other settlement, on land nobody owns. They found a camp with the goods they carry.
 - **Roads:** a track and later a road (Roads & works tab) make walking faster, carriers and caravans too; with Masonry they bridge rivers.

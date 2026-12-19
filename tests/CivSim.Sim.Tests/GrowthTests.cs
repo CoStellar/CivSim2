@@ -94,6 +94,70 @@ public sealed class GrowthTests
         Assert.DoesNotContain("nobody is idle", g.FoodBalance(civ, s), System.StringComparison.Ordinal);
     }
 
+    [Trait("Category", "Slow")]
+    [Fact]
+    public void GrowthSupportSpendsOneRationAndOnlyWorksWhileItHasAReserve()
+    {
+        (SimGame boosted, Settlement home) = NewCamp();
+        (SimGame normal, Settlement control) = NewCamp();
+        foreach ((SimGame game, Settlement settlement) in new[] { (boosted, home), (normal, control) })
+        {
+            settlement.Level = 1;
+            settlement.People = 20;
+            settlement.Gathering = false;
+            settlement.Stock[Content.Food] = 180 * SimContent.One;
+            game.Recompute(game.Civs[0]);
+        }
+
+        var command = new SupportGrowthCommand(home.Civ, home.Id);
+        long ration = boosted.RationOf(home).Food;
+        long cost = ration * Content.GrowthSupport.CostRations;
+        long reserve = ration * Content.GrowthSupport.ReserveRations;
+        home.Stock[Content.Food] = reserve + cost - SimContent.One;
+        Assert.NotNull(boosted.Apply(command));
+
+        home.Stock[Content.Food] = control.Stock[Content.Food];
+        long before = home.Stock[Content.Food];
+        Assert.Null(boosted.Apply(command));
+        Assert.Equal(before - cost, home.Stock[Content.Food]);
+        Assert.NotNull(boosted.Apply(command));
+        Assert.Equal(before - cost, home.Stock[Content.Food]);
+
+        for (int i = 0; i < SimContent.TicksPerMinute; i++)
+        {
+            boosted.Tick();
+            normal.Tick();
+        }
+
+        Assert.True(home.People > control.People);
+        Assert.True(home.People <= home.Housing);
+
+        home.Stock[Content.Food] = SimContent.One;
+        Assert.NotNull(boosted.GrowthSupportQuote(home).Blocked);
+        Assert.True(home.GrowthSupportUntil > boosted.Ticks);
+        home.Stock[Content.Food] = 180 * SimContent.One;
+
+        while (boosted.Ticks < home.GrowthSupportUntil)
+        {
+            boosted.Tick();
+        }
+
+        home.Stock[Content.Food] = 180 * SimContent.One;
+        Assert.Null(boosted.Apply(command));
+    }
+
+    [Fact]
+    public void GrowthSupportRequiresFreeHousingAndOwnSettlement()
+    {
+        (SimGame game, Settlement home) = NewCamp();
+        home.People = Content.Levels[home.Level].Housing;
+        home.Stock[Content.Food] = home.People * 4 * SimContent.One;
+        game.Recompute(game.Civs[0]);
+        Assert.Contains("free housing", game.Apply(new SupportGrowthCommand(home.Civ, home.Id)), System.StringComparison.Ordinal);
+        Assert.Contains("our settlements", game.Apply(new SupportGrowthCommand(1, home.Id)), System.StringComparison.Ordinal);
+        Assert.Equal(0, home.GrowthSupportUntil);
+    }
+
     private static (SimGame G, Settlement S) NewCamp()
     {
         SimGame g = SimGame.Create(Content, new SimSettings(1, 66, 40, 2) { Ai = false }).Basics();

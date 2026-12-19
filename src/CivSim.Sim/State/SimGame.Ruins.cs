@@ -76,6 +76,7 @@ public sealed partial class SimGame
     {
         Unwatch(s);
         s.Abandoned = true;
+        s.GrowthSupportUntil = 0;
         s.EmptySince = -1;
         civ.Settlements.Remove(s.Id);
         DisownWorks(s.Cells, civ.Id); // A6 (tests 2026-11-20): walls of ruins belong to nobody

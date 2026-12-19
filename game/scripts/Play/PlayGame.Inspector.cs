@@ -60,6 +60,14 @@ public partial class PlayGame
             }
         }
 
+        foreach (PlayBuildingOrder order in v.BuildingOrders ?? [])
+        {
+            if (order.Col == sel.Col && order.Row == sel.Row && !v.Spectator)
+            {
+                items.Add(new LineItem($"{c.Buildings[order.Type].Name} ordered. {order.Status}.", UiKit.Warn, 14));
+            }
+        }
+
         // Up to four buildings share a hex: each gets its own block, in the order of its places.
         var here = v.Buildings.Where(b => b.Col == sel.Col && b.Row == sel.Row).OrderBy(b => System.Numerics.BitOperations.TrailingZeroCount(b.Slots)).ToList();
         if (here.Count > 0)
@@ -90,6 +98,14 @@ public partial class PlayGame
             items.Add(new ActItem("Take it", () => _session!.Play(PlayCommandKind.TakeSettlement, sid, b: 0), "It becomes ours, with its people and buildings.", Accent: UiKit.Good));
             items.Add(new ActItem("Sack it", () => _session!.Play(PlayCommandKind.TakeSettlement, sid, b: 1), "We carry off half its goods; it stays theirs and cannot be besieged for a while."));
             items.Add(new ActItem("Raze it", () => _session!.Play(PlayCommandKind.TakeSettlement, sid, b: 2), "It becomes a ruin; its people flee to their nearest settlement.", Accent: UiKit.Bad));
+        }
+
+        foreach (PlayBuildingOrder order in v.BuildingOrders ?? [])
+        {
+            if (order.Settlement == s.Id && mine && !v.Spectator)
+            {
+                items.Add(new ActItem($"{c.Buildings[order.Type].Name}: {order.Status}", () => Focus(order.Col, order.Row), "Show the construction site."));
+            }
         }
 
         if (s.Besieged)
@@ -164,6 +180,11 @@ public partial class PlayGame
             {
                 items.Add(new LineItem("! " + a.Text, a.Kind <= 2 ? UiKit.Bad : UiKit.Warn, 14));
             }
+        }
+
+        if (s.GrowthSupport is { } support)
+        {
+            GrowthSupportItems(v, s.Id, support, items);
         }
 
         SupplyItems(v, c, s, items);
@@ -252,8 +273,31 @@ public partial class PlayGame
             items.Add(new ButtonsItem(
             [
                 new ActItem("Send goods...", () => OpenCaravans(here, ask: false), "Choose another of our settlements, a good and how much: one caravan or a standing route."),
+                new ActItem("Food supply...", () => OpenFoodSupply(here), "Choose a settlement to keep sending food here when stocks run low.",
+                    v.Settlements.Any(other => other.Civ == v.Civ && other.Id != here && other.Stock is not null)),
                 new ActItem("Ask for goods...", () => OpenCaravans(here, ask: true), "Choose which of our settlements sends which good here, and how much."),
             ]));
+        }
+    }
+
+    private void GrowthSupportItems(PlayViewMessage view, int settlement, PlayGrowthSupportView support, List<UiItem> items)
+    {
+        if (support.UntilTick > view.Tick)
+        {
+            long seconds = (support.UntilTick - view.Tick + 9) / 10;
+            items.Add(new LineItem(support.Blocked is { } reason
+                ? $"Growth support paused · {seconds / 60}:{seconds % 60:00} left. {reason}"
+                : $"Growth support +{support.BonusPercent}% · {seconds / 60}:{seconds % 60:00} left.", UiKit.Good, 14));
+            return;
+        }
+
+        string cost = UiKit.Num(support.FoodCost);
+        items.Add(new ActItem($"Support growth · {cost} food", () => _session?.Play(PlayCommandKind.SupportGrowth, settlement),
+            $"Pay once for +{support.BonusPercent}% growth for {support.Seconds / 60}:{support.Seconds % 60:00}. The bonus pauses if food or housing runs short.",
+            support.Blocked is null));
+        if (support.Blocked is { } blocked)
+        {
+            items.Add(new LineItem(blocked, UiKit.Muted, 13));
         }
     }
 
