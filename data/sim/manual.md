@@ -64,6 +64,8 @@ Everything in the game can be done with the mouse. The keys below do the same fa
 | Esc | Cancel what is going on, close the window, unselect. With nothing open, Esc twice: the menu (save first with F5).
 
 ## Building
+Select a building to see its era and upgrade it in place. If it lacks local materials, “Find supplies” checks other settlements. Confirm the delivery to rebuild automatically once the materials are available. The old building can work until rebuilding begins. Use “Upgrades” at the top to find buildings ready to upgrade with local materials.
+
 If a settlement lacks materials for a building and our other settlements can supply them, placing the building opens a delivery offer. Check where the goods come from and confirm the order. The building starts once the materials arrive. On a suitable known deposit outside your borders, a mine can be ordered together with a track connected to a settlement.
 
 | Tab / Shift + Tab | The next or previous tab of the building bar.

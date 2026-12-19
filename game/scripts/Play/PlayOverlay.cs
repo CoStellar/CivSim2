@@ -547,6 +547,16 @@ public partial class PlayOverlay : Node2D
         return h.ToHashCode();
     }
 
+    /// <summary>Whether to show buildings ready to upgrade with local materials.</summary>
+    public bool ShowUpgrades { get; private set; }
+
+    /// <summary>Turns upgrade highlights on or off.</summary>
+    public void SetUpgradeMarks(bool show)
+    {
+        ShowUpgrades = show;
+        _marks?.QueueRedraw();
+    }
+
     // ---- Layers ----------------------------------------------------------------------------------------------------
 
     // Under the chunks: places to build, the starts taken while choosing, the land of the selected settlement.
@@ -555,6 +565,24 @@ public partial class PlayOverlay : Node2D
         if (_content is null || _period.X <= 0)
         {
             return;
+        }
+
+        if (ShowUpgrades && _view is { Picking: false, Spectator: false } view)
+        {
+            var ready = new Color("81e5ef");
+            foreach (PlayBuildingView building in view.Buildings)
+            {
+                if (building.Civ != view.Civ || building.UpgradeBlocked != "")
+                {
+                    continue;
+                }
+
+                foreach (Vector2 c in Copies(building.Col, building.Row))
+                {
+                    Vector2[] hex = Hex(c, 0.96f);
+                    g.DrawPolyline([.. hex, hex[0]], ready, 2f);
+                }
+            }
         }
 
         foreach ((int col, int row) in _places)

@@ -62,7 +62,7 @@ public partial class PlayGame
 
         foreach (PlayBuildingOrder order in v.BuildingOrders ?? [])
         {
-            if (order.Col == sel.Col && order.Row == sel.Row && !v.Spectator)
+            if (order.Upgrade < 0 && order.Col == sel.Col && order.Row == sel.Row && !v.Spectator)
             {
                 items.Add(new LineItem($"{c.Buildings[order.Type].Name} ordered. {order.Status}.", UiKit.Warn, 14));
             }
@@ -104,7 +104,8 @@ public partial class PlayGame
         {
             if (order.Settlement == s.Id && mine && !v.Spectator)
             {
-                items.Add(new ActItem($"{c.Buildings[order.Type].Name}: {order.Status}", () => Focus(order.Col, order.Row), "Show the construction site."));
+                string name = order.Upgrade >= 0 ? $"Upgrade to {c.Buildings[order.Type].Name}" : c.Buildings[order.Type].Name;
+                items.Add(new ActItem($"{name}: {order.Status}", () => Focus(order.Col, order.Row), "Show the site."));
             }
         }
 
@@ -442,6 +443,7 @@ public partial class PlayGame
         {
             items.Add(new LineItem(state, ShortState(b, t).Color, 14));
         }
+
         if (mine && b.Focus is { Length: > 0 } focus && c.Categories is { } cats)
         {
             // Every worker of a school speeds one branch of research; click to change it.
@@ -457,6 +459,15 @@ public partial class PlayGame
                 bool works = k < b.Workers;
                 items.Add(new ActItem($"Worker {k + 1}: {now}" + (works ? "" : " (no worker)"), () => _session!.Play(PlayCommandKind.SetFocus, bid, b: worker, c: index),
                     $"Click to make this worker speed {choices[next]} instead. Every worker speeds one branch; a branch is at most 50% faster.", works));
+            }
+        }
+
+        if (mine && (uint)t.Tech < (uint)c.Techs.Count)
+        {
+            int era = c.Techs[t.Tech].Era;
+            if ((uint)era < (uint)c.Eras.Count)
+            {
+                items.Add(new LineItem(c.Eras[era], UiKit.Muted, 13));
             }
         }
 
@@ -515,22 +526,27 @@ public partial class PlayGame
                     items.Add(new LineItem($"Later: upgrade to {to.Name} with {c.Techs[to.Tech].Name}", UiKit.Muted, 13));
                 }
 
-                start = items.Count;
             }
             else if (b.UpgradeBlocked is { } why)
             {
-                items.Add(new ActItem($"Upgrade to {to.Name}", () => _session!.Play(PlayCommandKind.UpgradeBuilding, id),
-                    why.Length == 0 ? $"Rebuilt in place: half of its price counts, porters bring the rest.\n@Upgrade cost|{b.UpgradeCost}\nIt stops working while it is rebuilt." : why,
-                    why.Length == 0, UiKit.Good));
-                if (why.Length > 0 && number > 0)
+                PlayBuildingOrder? order = v.BuildingOrders?.FirstOrDefault(order => order.Upgrade == id);
+                if (order is not null)
                 {
-                    items.Insert(start, new LineItem($"Upgrade to {to.Name}: {why}", UiKit.Warn, 13));
-                    start++;
+                    items.Add(new LineItem($"Upgrade to {to.Name} ordered. {order.Status}.", UiKit.Warn, 14));
                 }
-                else if (why.Length == 0)
+                else
                 {
-                    items.Insert(start, new LineItem($"Upgrade to {to.Name} costs {b.UpgradeCost}", UiKit.Cost, 13));
-                    start++;
+                    bool canOrder = why.Length == 0 || b.UpgradeNeedsSupplies;
+                    string label = b.UpgradeNeedsSupplies ? $"Find supplies for {to.Name}" : $"Upgrade to {to.Name}";
+                    string tip = b.UpgradeNeedsSupplies ? "Check whether our other settlements can send the missing materials."
+                        : "Rebuild in place. The old building stops working when rebuilding begins.";
+                    if (canOrder)
+                    {
+                        items.Add(new LineItem($"{to.Name} ({c.Eras[c.Techs[to.Tech].Era]}) · {b.UpgradeCost}", UiKit.Cost, 13));
+                    }
+
+                    items.Add(new ActItem(label, () => _session!.Play(PlayCommandKind.UpgradeBuilding, id), canOrder ? tip : why,
+                        canOrder, UiKit.Good));
                 }
             }
         }

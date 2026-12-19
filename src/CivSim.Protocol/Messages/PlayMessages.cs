@@ -283,7 +283,8 @@ public sealed record PlayBuildingView(
     [property: Key(14)] int Slots = 15,
     [property: Key(15)] string[]? Focus = null,
     [property: Key(16)] string? UpgradeBlocked = null,
-    [property: Key(17)] string? UpgradeCost = null);
+    [property: Key(17)] string? UpgradeCost = null,
+    [property: Key(18)] bool UpgradeNeedsSupplies = false);
 
 /// <summary>
 /// Server → client: hexes whose fog or owner changed for this player (indices row × width + column). Terrain comes in
@@ -369,7 +370,8 @@ public sealed record PlayBuildingOrder(
     [property: Key(1)] int Row,
     [property: Key(2)] int Type,
     [property: Key(3)] int Settlement,
-    [property: Key(4)] string Status);
+    [property: Key(4)] string Status,
+    [property: Key(5)] int Upgrade = -1);
 
 /// <summary>One step of the tutorial (E6, 2026-11-20): what to do, whether it is done, the building key to highlight ("" = none).</summary>
 [MessagePackObject]
@@ -595,7 +597,9 @@ public sealed record BuildingSuppliesOfferMessage(
     [property: Key(2)] string Destination,
     [property: Key(3)] IReadOnlyList<BuildingSupplyLine> Loads,
     [property: Key(4)] int[]? Track = null,
-    [property: Key(5)] string? TrackCost = null) : IProtocolMessage;
+    [property: Key(5)] string? TrackCost = null,
+    [property: Key(6)] bool Upgrade = false,
+    [property: Key(7)] long ArrivalSeconds = 0) : IProtocolMessage;
 
 /// <summary>Client → server: the tutorial's task list on or off for this game (kept in its saves).</summary>
 [MessagePackObject]

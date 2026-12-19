@@ -540,7 +540,7 @@ public sealed partial class PlayHost : IDisposable
                         : _game.Apply(order);
                 if (why is not null)
                 {
-                    if (order is not BuildCommand build || !OfferBuildingSupplies(client, build))
+                    if (!OfferBuildingSupplies(client, order))
                     {
                         client.Connection.Send(new CommandRejectedMessage(command.Sequence, why));
                     }
@@ -983,7 +983,7 @@ public sealed partial class PlayHost : IDisposable
     private SimCommand ToCommand(int civ, PlayCommandMessage m) => m.Kind switch
     {
         PlayCommandKind.Build => new BuildCommand(civ, _game.Geo.Index(_game.Geo.Wrap(m.Col, m.Row)), m.A),
-        PlayCommandKind.SendBuildingSupplies => new SendBuildingSuppliesCommand(civ, _game.Geo.Index(_game.Geo.Wrap(m.Col, m.Row)), m.A, StartBuilding: m.Flag),
+        PlayCommandKind.SendBuildingSupplies => new SendBuildingSuppliesCommand(civ, _game.Geo.Index(_game.Geo.Wrap(m.Col, m.Row)), m.A, StartBuilding: m.Flag, Upgrade: m.B > 0 ? m.B - 1 : -1),
         PlayCommandKind.PauseConstruction => new PauseConstructionCommand(civ, m.A, m.Flag),
         PlayCommandKind.Stop => new StopBuildingCommand(civ, m.A, m.Flag),
         PlayCommandKind.Priority => new PriorityCommand(civ, m.A, m.Flag),
@@ -1413,7 +1413,7 @@ public sealed partial class PlayHost : IDisposable
     }
 
     private static int Sig(PlayBuildingView b) => HashCode.Combine(HashCode.Combine(b.Type, b.Civ, b.Col, b.Row, b.State, b.Workers, b.Starved, b.Priority),
-        HashCode.Combine(b.ProgressPermille, b.YieldPercent, b.Missing, b.Porters, b.Remembered, b.Slots, HashCode.Combine(b.Focus is null ? 0 : string.Join(",", b.Focus).GetHashCode(StringComparison.Ordinal), b.UpgradeBlocked, b.UpgradeCost)));
+        HashCode.Combine(b.ProgressPermille, b.YieldPercent, b.Missing, b.Porters, b.Remembered, b.Slots, HashCode.Combine(b.Focus is null ? 0 : string.Join(",", b.Focus).GetHashCode(StringComparison.Ordinal), b.UpgradeBlocked, b.UpgradeCost, b.UpgradeNeedsSupplies)));
 
     private static int Sig(PlaySettlementView s) => HashCode.Combine(HashCode.Combine(s.Civ, s.Name, s.Level, s.People, s.Housing, s.Idle, s.Besieged, HashCode.Combine(s.DefensePercent, s.Guard, s.FallenToUs, s.Fighters)),
         HashCode.Combine(Arr(s.Stock), Arr(s.Capacity), Arr(s.Rate), s.Remembered, s.Col, s.Row, HashCode.Combine(s.Gathering, Arr(s.Richness), s.WorkPermille, s.HealPerMinute, s.RationUnits, s.RationFood, s.RationShort, HashCode.Combine(s.RationDead, s.HungryPeople, s.HungryWorkers, s.GrowthSupport))));
@@ -1661,6 +1661,12 @@ public sealed partial class PlayHost : IDisposable
             }
         }
 
+        var orders = _game.PendingBuildings(civId).Select(order =>
+        {
+            HexCoord hex = _game.Geo.FromIndex(order.Cell);
+            return new PlayBuildingOrder(hex.Col, hex.Row, order.Type, order.Home, order.Status, order.Upgrade);
+        }).ToArray();
+        var upgrades = orders.Where(order => order.Upgrade >= 0).ToDictionary(order => order.Upgrade);
         var buildings = new List<PlayBuildingView>();
         foreach (Building b in _game.Buildings)
         {
@@ -1687,14 +1693,20 @@ public sealed partial class PlayHost : IDisposable
             // An upgrade in place: what it becomes, what it still costs and why it cannot be done now.
             string? upBlocked = null;
             string? upCost = null;
+            bool upNeedsSupplies = false;
             if (b.Civ == civId && t.UpgradesTo > 0 && b.State is BuildingState.Active or BuildingState.Stopped)
             {
-                upBlocked = _game.CannotUpgrade(civ, b, out BuildingType? to) ?? "";
+                upBlocked = _game.CannotUpgrade(civ, b, out BuildingType? to, out upNeedsSupplies) ?? "";
                 upCost = _game.CargoText(_game.UpgradeRest(t, to!));
+                if (upgrades.TryGetValue(b.Id, out PlayBuildingOrder? upgrade))
+                {
+                    upBlocked = upgrade.Status;
+                    upNeedsSupplies = false;
+                }
             }
 
             buildings.Add(new PlayBuildingView(b.Id, b.Type, ruined ? -1 : b.Civ, h.Col, h.Row, (int)b.State, b.Workers, b.Starved, b.Priority, progress, b.YieldPercent, missing, b.Civ == civId ? b.Porters : 0, Slots: b.Slots, Focus: b.Civ == civId && b.Focus.Length > 0 ? (string[])b.Focus.Clone() : null,
-                UpgradeBlocked: upBlocked, UpgradeCost: upCost));
+                UpgradeBlocked: upBlocked, UpgradeCost: upCost, UpgradeNeedsSupplies: upNeedsSupplies));
         }
 
         if (!_game.Picking)
@@ -1753,11 +1765,7 @@ public sealed partial class PlayHost : IDisposable
             PickMaxHexes: _game.Picking ? _game.Content.StartPhase.NeighbourMaxHexes + _game.Content.StartPhase.BlockFuzz : 0,
             Signs: SignsFor(civ),
             SignRadius: _game.Content.Lodes.SignRadius,
-            BuildingOrders: [.. _game.PendingBuildings(civId).Select(order =>
-            {
-                HexCoord hex = _game.Geo.FromIndex(order.Cell);
-                return new PlayBuildingOrder(hex.Col, hex.Row, order.Type, order.Home, order.Status);
-            })]);
+            BuildingOrders: orders);
     }
 
     // E9 (2026-11-20): people the materials of a building take from home while porters carry them (as NewCarrier counts them).
@@ -2180,39 +2188,52 @@ public sealed partial class PlayHost : IDisposable
         TallyOrder(client.Civ, command);
     }
 
-    private sealed record PendingBuildingSupplies(int Id, BuildCommand Build, BuildingSupplyPlan Plan);
+    private sealed record PendingBuildingSupplies(int Id, SimCommand Request, SendBuildingSuppliesCommand Dispatch);
 
-    private bool OfferBuildingSupplies(PlayClient client, BuildCommand build)
+    private bool OfferBuildingSupplies(PlayClient client, SimCommand request)
     {
-        if (_game.PlanBuildingSupplies(build.Civ, build.Cell, build.Type) is not { } plan)
+        SendBuildingSuppliesCommand? dispatch = null;
+        if (request is BuildCommand build && _game.PlanBuildingSupplies(build.Civ, build.Cell, build.Type) is { } buildPlan)
+        {
+            dispatch = new SendBuildingSuppliesCommand(build.Civ, build.Cell, build.Type, buildPlan, StartBuilding: true);
+        }
+        else if (request is UpgradeBuildingCommand upgrade && _game.PlanUpgradeSupplies(upgrade.Civ, upgrade.Building) is { } upgradePlan)
+        {
+            Building old = _game.Buildings[upgrade.Building];
+            int type = _game.Content.Buildings[old.Type].UpgradesTo;
+            dispatch = new SendBuildingSuppliesCommand(upgrade.Civ, old.Cell, type, upgradePlan, StartBuilding: true, Upgrade: old.Id);
+        }
+
+        if (dispatch?.Approved is not { } plan)
         {
             return false;
         }
 
         int id = ++client.BuildingSuppliesOfferId;
-        client.BuildingSupplies = new PendingBuildingSupplies(id, build, plan);
-        client.Connection.Send(new BuildingSuppliesOfferMessage(id, _game.Content.Buildings[build.Type].Name,
+        client.BuildingSupplies = new PendingBuildingSupplies(id, request, dispatch);
+        client.Connection.Send(new BuildingSuppliesOfferMessage(id, _game.Content.Buildings[dispatch.Type].Name,
             _game.Settlements[plan.To].Name, [.. plan.Loads.Select(load =>
                 new BuildingSupplyLine(_game.Settlements[load.From].Name, _game.Content.Goods[load.Good].Name, load.Amount))],
             plan.Track is { } track ? Pairs(track, 0) : null,
-            plan.TrackPrice is { } cost ? _game.PriceText(cost) : null));
+            plan.TrackPrice is { } cost ? _game.PriceText(cost) : null,
+            Upgrade: dispatch.Upgrade >= 0, ArrivalSeconds: (plan.ArrivalTicks + SimContent.TicksPerSecond - 1) / SimContent.TicksPerSecond));
         return true;
     }
 
     private void ConfirmBuildingSupplies(PlayClient client, PlayCommandMessage confirmation)
     {
-        if (client.BuildingSupplies is not { } offer || offer.Id != confirmation.A || offer.Build.Civ != client.Civ)
+        if (client.BuildingSupplies is not { } offer || offer.Id != confirmation.A || offer.Dispatch.Civ != client.Civ)
         {
             client.Connection.Send(new CommandRejectedMessage(confirmation.Sequence, "This delivery offer has expired."));
             return;
         }
 
         client.BuildingSupplies = null; // a confirmation can only be used once
-        BuildCommand build = offer.Build;
-        string? why = _game.Apply(new SendBuildingSuppliesCommand(build.Civ, build.Cell, build.Type, offer.Plan, StartBuilding: true));
+        SendBuildingSuppliesCommand dispatch = offer.Dispatch;
+        string? why = _game.Apply(dispatch);
         if (why is not null)
         {
-            if (!OfferBuildingSupplies(client, build))
+            if (!OfferBuildingSupplies(client, offer.Request))
             {
                 client.Connection.Send(new CommandRejectedMessage(confirmation.Sequence, why));
             }
@@ -2220,9 +2241,12 @@ public sealed partial class PlayHost : IDisposable
             return;
         }
 
-        HexCoord hex = _game.Geo.FromIndex(build.Cell);
-        RecordOrder(client, new PlayCommandMessage(confirmation.Sequence, PlayCommandKind.SendBuildingSupplies, build.Type, hex.Col, hex.Row, true));
-        _news.Add((client.Civ, $"{_game.Content.Buildings[build.Type].Name} ordered for {_game.Settlements[offer.Plan.To].Name}. Construction starts when the materials and access are ready."));
+        HexCoord hex = _game.Geo.FromIndex(dispatch.Cell);
+        // Zero in B denotes a new building in older saves. Upgrades store the building ID plus one.
+        RecordOrder(client, new PlayCommandMessage(confirmation.Sequence, PlayCommandKind.SendBuildingSupplies,
+            dispatch.Type, hex.Col, hex.Row, true, B: dispatch.Upgrade + 1));
+        string project = dispatch.Upgrade >= 0 ? "Upgrade" : "Construction";
+        _news.Add((client.Civ, $"{_game.Content.Buildings[dispatch.Type].Name} ordered for {_game.Settlements[dispatch.Approved!.To].Name}. {project} starts when the materials and access are ready."));
     }
 
     private sealed class PlayClient(IConnection connection, int cells)

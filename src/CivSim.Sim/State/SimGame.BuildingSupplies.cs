@@ -9,19 +9,19 @@ namespace CivSim.Sim.State;
 public sealed record BuildingSupply(int From, int Good, long Amount);
 
 /// <summary>The deliveries that can cover the shortage for an attempted building.</summary>
-public sealed record BuildingSupplyPlan(int To, IReadOnlyList<BuildingSupply> Loads, int[]? Track = null, long[]? TrackPrice = null);
+public sealed record BuildingSupplyPlan(int To, IReadOnlyList<BuildingSupply> Loads, int[]? Track = null, long[]? TrackPrice = null, long ArrivalTicks = 0);
 
 /// <summary>Dispatch the proposed supplies for a building. Approved is checked for live orders; replays use the recorded build target.</summary>
-public sealed record SendBuildingSuppliesCommand(int Civ, int Cell, int Type, BuildingSupplyPlan? Approved = null, bool StartBuilding = false) : SimCommand(Civ);
+public sealed record SendBuildingSuppliesCommand(int Civ, int Cell, int Type, BuildingSupplyPlan? Approved = null, bool StartBuilding = false, int Upgrade = -1) : SimCommand(Civ);
 
 public sealed partial class SimGame
 {
-    private sealed record BuildingOrder(int Civ, int Cell, int Type, int Home, RoadProject? Track);
+    private sealed record BuildingOrder(int Civ, int Cell, int Type, int Home, RoadProject? Track, int Upgrade);
 
     private readonly List<BuildingOrder> _buildingOrders = [];
 
     /// <summary>Construction orders waiting for access or supplies for a civilization.</summary>
-    public IEnumerable<(int Cell, int Type, int Home, string Status)> PendingBuildings(int civId)
+    public IEnumerable<(int Cell, int Type, int Home, string Status, int Upgrade)> PendingBuildings(int civId)
     {
         foreach (BuildingOrder order in _buildingOrders.Where(b => b.Civ == civId))
         {
@@ -36,7 +36,7 @@ public sealed partial class SimGame
                 status = !track.Paid && !CanAfford(home.Stock, Content.RoadLevels[0].Price, 100)
                     ? "Waiting for track materials" : $"Track: {track.Next}/{track.Cells.Count} new hexes";
             }
-            yield return (order.Cell, order.Type, order.Home, status);
+            yield return (order.Cell, order.Type, order.Home, status, order.Upgrade);
         }
     }
 
@@ -74,7 +74,6 @@ public sealed partial class SimGame
             return null;
         }
 
-        var missing = new long[type.Price.Length];
         long[]? trackPrice = null;
         if (track is not null)
         {
@@ -88,10 +87,48 @@ public sealed partial class SimGame
             }
         }
 
+        return PlanProjectSupplies(civ, to, type.Price, track, trackPrice, includeTrack);
+    }
+
+    /// <summary>Finds deliveries for the net cost of upgrading an existing building.</summary>
+    public BuildingSupplyPlan? PlanUpgradeSupplies(int civId, int id, bool acceptLocal = false)
+    {
+        if (Picking || (uint)civId >= (uint)Civs.Count || Civs[civId].Dead || (uint)id >= (uint)Buildings.Count
+            || _buildingOrders.Any(order => order.Upgrade == id))
+        {
+            return null;
+        }
+
+        Civ civ = Civs[civId];
+        Building building = Buildings[id];
+        if (CannotPrepareUpgrade(civ, building, out BuildingType? to) is not null)
+        {
+            return null;
+        }
+
+        Settlement home = Settlements[building.Settlement];
+        if (home.Abandoned || home.Besieged || home.Civ != civId || HomeOf(civ, building.Cell) != home.Id)
+        {
+            return null;
+        }
+
+        long[] price = UpgradeRest(Content.Buildings[building.Type], to!);
+        if (acceptLocal && CanAfford(home.Stock, price, 100))
+        {
+            return new BuildingSupplyPlan(home.Id, []);
+        }
+
+        return PlanProjectSupplies(civ, home, price, null, null, useIncomingOnly: true, estimateArrival: true);
+    }
+
+    private BuildingSupplyPlan? PlanProjectSupplies(Civ civ, Settlement to, long[] price, int[]? track, long[]? trackPrice,
+        bool useIncomingOnly, bool estimateArrival = false)
+    {
+        var missing = new long[price.Length];
         bool needsSupply = false;
         for (int g = 0; g < missing.Length; g++)
         {
-            long cost = type.Price[g] + (trackPrice?[g] ?? 0);
+            long cost = price[g] + (trackPrice?[g] ?? 0);
             missing[g] = Math.Max(0, cost - to.Stock[g]);
             needsSupply |= missing[g] > 0;
             if (missing[g] > 0 && cost > to.Capacity[g])
@@ -102,25 +139,39 @@ public sealed partial class SimGame
 
         if (!needsSupply)
         {
-            return track is null ? null : new BuildingSupplyPlan(home, [], track, trackPrice);
+            return track is null ? null : new BuildingSupplyPlan(to.Id, [], track, trackPrice);
         }
 
+        long arrival = 0;
         // Pending caravans (including ordinary routes) already cover part of this settlement's shortage.
         foreach (int id in civ.Units)
         {
             Unit u = Units[id];
             if (u.Job == CarrierJob.ToSettlement && u.Target == to.Id && u.Cargo is { } cargo)
             {
+                bool contributes = false;
                 for (int g = 0; g < missing.Length; g++)
                 {
+                    contributes |= missing[g] > 0 && cargo[g] > 0;
                     missing[g] = Math.Max(0, missing[g] - cargo[g]);
+                }
+
+                if (estimateArrival && contributes && u.PathIndex < u.Path.Count)
+                {
+                    long remaining = Math.Max(0L, u.NextTick - Ticks);
+                    for (int step = u.PathIndex + 1; step < u.Path.Count; step++)
+                    {
+                        remaining += StepTicks(u, u.Path[step]);
+                    }
+
+                    arrival = Math.Max(arrival, remaining);
                 }
             }
         }
 
         if (missing.All(amount => amount == 0))
         {
-            return includeTrack ? new BuildingSupplyPlan(home, [], track, trackPrice) : null;
+            return useIncomingOnly ? new BuildingSupplyPlan(to.Id, [], track, trackPrice, arrival) : null;
         }
 
         var loads = new List<BuildingSupply>();
@@ -135,6 +186,7 @@ public sealed partial class SimGame
                 continue;
             }
 
+            int firstLoad = loads.Count;
             for (int g = 0; g < missing.Length; g++)
             {
                 long amount = Math.Min(missing[g], from.Stock[g]);
@@ -145,9 +197,17 @@ public sealed partial class SimGame
                 }
             }
 
+            if (estimateArrival)
+            {
+                int horses = GoodId("horses");
+                long cargoHorses = loads.Skip(firstLoad).FirstOrDefault(load => load.Good == horses)?.Amount ?? 0;
+                int kind = SettlementCarrierKind(civ, from, cargoHorses);
+                arrival = Math.Max(arrival, path.Sum(cell => (long)StepTicks(civ, Content.Units[kind], cell)));
+            }
+
             if (missing.All(amount => amount == 0))
             {
-                return new BuildingSupplyPlan(to.Id, loads, track, trackPrice);
+                return new BuildingSupplyPlan(to.Id, loads, track, trackPrice, arrival);
             }
         }
 
@@ -156,10 +216,14 @@ public sealed partial class SimGame
 
     private string? SendBuildingSupplies(Civ civ, SendBuildingSuppliesCommand command)
     {
-        BuildingSupplyPlan? plan = PlanBuildingSupplies(civ.Id, command.Cell, command.Type, includeTrack: command.StartBuilding);
+        bool upgrading = command.Upgrade >= 0;
+        BuildingSupplyPlan? plan = upgrading
+            ? PlanUpgradeSupplies(civ.Id, command.Upgrade, acceptLocal: true)
+            : PlanBuildingSupplies(civ.Id, command.Cell, command.Type, includeTrack: command.StartBuilding);
         if (plan is null)
         {
-            return "Supplies are no longer needed or available. Try placing the building again.";
+            return upgrading ? "The upgrade or its supplies are no longer available. Try upgrading again."
+                : "Supplies are no longer needed or available. Try placing the building again.";
         }
 
         if (command.Approved is { } approved)
@@ -170,6 +234,15 @@ public sealed partial class SimGame
             {
                 return "The available supplies have changed. Review the updated delivery.";
             }
+        }
+
+        int cell = command.Cell;
+        int type = command.Type;
+        if (upgrading)
+        {
+            Building old = Buildings[command.Upgrade];
+            cell = old.Cell;
+            type = Content.Buildings[old.Type].UpgradesTo;
         }
 
         RoadProject? road = null;
@@ -195,9 +268,9 @@ public sealed partial class SimGame
             DispatchSettlementCarrier(civ, Settlements[shipment.Key], to, cargo, carryFullLoad: true);
         }
 
-        if (command.StartBuilding)
+        if (command.StartBuilding || upgrading)
         {
-            _buildingOrders.Add(new BuildingOrder(civ.Id, command.Cell, command.Type, plan.To, road));
+            _buildingOrders.Add(new BuildingOrder(civ.Id, cell, type, plan.To, road, command.Upgrade));
         }
 
         return null;
@@ -211,7 +284,9 @@ public sealed partial class SimGame
             Civ civ = Civs[order.Civ];
             Settlement home = Settlements[order.Home];
             BuildingType type = Content.Buildings[order.Type];
-            string? blocked = CannotPlaceBuilding(civ, order.Cell, type, order.Home);
+            Building? old = order.Upgrade >= 0 ? Buildings[order.Upgrade] : null;
+            string? blocked = old is null ? CannotPlaceBuilding(civ, order.Cell, type, order.Home)
+                : CannotPrepareUpgrade(civ, old, out _);
             if (civ.Dead || home.Abandoned || home.Civ != civ.Id || (OwnerAt[order.Cell] >= 0 && OwnerAt[order.Cell] != civ.Id)
                 || blocked is not null || order.Track is { Over: false } track && !RoadProjects.Contains(track))
             {
@@ -232,21 +307,25 @@ public sealed partial class SimGame
             }
 
             bool connected = HomeOf(civ, order.Cell) == order.Home;
-            if (connected && !CanAfford(home.Stock, type.Price, 100))
+            long[] price = old is null ? type.Price : UpgradeRest(Content.Buildings[old.Type], type);
+            if (connected && !CanAfford(home.Stock, price, 100))
             {
-                if (civ.Units.Any(id => Units[id].Job == CarrierJob.ToSettlement && Units[id].Target == home.Id))
+                if (civ.Units.Any(id => Units[id].Job == CarrierJob.ToSettlement && Units[id].Target == home.Id
+                    && (old is null || Units[id].Cargo is { } cargo && price.Where((cost, good) => cost > home.Stock[good] && cargo[good] > 0).Any())))
                 {
                     i++;
                     continue;
                 }
 
-                blocked = $"The delivery was lost or {home.Name} no longer has the required materials. Order the building again to request supplies.";
+                blocked = $"The delivery was lost or {home.Name} no longer has the required materials. Try again to request supplies.";
             }
 
-            blocked ??= connected ? Build(civ, order.Cell, order.Type) : "the site no longer belongs to the planned settlement.";
             _buildingOrders.RemoveAt(i);
+            blocked ??= !connected ? "the site no longer belongs to the planned settlement."
+                : old is null ? Build(civ, order.Cell, order.Type) : UpgradeBuilding(civ, old.Id);
+            string project = old is null ? $"Construction of {type.Name}" : $"Upgrade to {type.Name}";
             News.Add((civ.Id, blocked is null
-                ? $"Construction of {type.Name} has started at {home.Name}."
+                ? $"{project} has started at {home.Name}."
                 : $"Order for {type.Name} cancelled: {blocked}"));
         }
     }

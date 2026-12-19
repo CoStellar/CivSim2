@@ -143,10 +143,12 @@ public sealed class PlayBuildingSuppliesTests
     }
 
     [Trait("Category", "Slow")]
-    [Fact]
-    public void ApprovedConstructionStillStartsAfterLoadingASave()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ApprovedProjectStillStartsAfterLoadingASave(bool upgrade)
     {
-        string name = "pending construction " + Guid.NewGuid().ToString("N");
+        string name = "pending building project " + Guid.NewGuid().ToString("N");
         string data = Path.Combine(Path.GetTempPath(), name);
         const string Scenario = "pending-construction";
         string save = PlaySaves.PathOf(name);
@@ -162,7 +164,10 @@ public sealed class PlayBuildingSuppliesTests
 
             string scenarios = SimScenario.Folder(data);
             Directory.CreateDirectory(scenarios);
-            File.WriteAllText(Path.Combine(scenarios, Scenario + ".json"), """
+            string people = upgrade
+                ? """{ "era": "iron_age", "techs": ["masonry"], "people": 30, "stock": { "stone": 25 }, "settlements": 1, "buildings": { "hut": 1 } }"""
+                : """{ "era": "neolithic", "people": 30, "stock": { "wood": 0 }, "settlements": 1 }""";
+            File.WriteAllText(Path.Combine(scenarios, Scenario + ".json"), $$"""
                 {
                   "name": "Construction supply replay",
                   "seed": 44,
@@ -171,7 +176,7 @@ public sealed class PlayBuildingSuppliesTests
                   "civilizations": 2,
                   "revealMap": true,
                   "civs": [
-                    { "era": "neolithic", "people": 30, "stock": { "wood": 0 }, "settlements": 1 },
+                    {{people}},
                     { "ai": false }
                   ]
                 }
@@ -182,14 +187,35 @@ public sealed class PlayBuildingSuppliesTests
             Civ civ = game.Civs[0];
             Settlement home = game.Settlements[civ.Settlements[0]];
             BuildingType hut = game.Content.Buildings.Single(b => b.Key == "hut");
-            int cell = home.Cells.First(i => game.CannotBuild(civ, i, hut, checkPrice: false) is null);
+            Building? old = upgrade ? Assert.Single(game.Buildings, b => b.Civ == civ.Id && b.Type == hut.Id) : null;
+            int cell = old?.Cell ?? home.Cells.First(i => game.CannotBuild(civ, i, hut, checkPrice: false) is null);
             HexCoord hex = game.Geo.FromIndex(cell);
             IConnection client = Connect(host);
-            var build = new PlayCommandMessage(1, PlayCommandKind.Build, hut.Id, hex.Col, hex.Row, false);
+            var build = new PlayCommandMessage(1, upgrade ? PlayCommandKind.UpgradeBuilding : PlayCommandKind.Build,
+                old?.Id ?? hut.Id, hex.Col, hex.Row, false);
             BuildingSuppliesOfferMessage offer = Assert.IsType<BuildingSuppliesOfferMessage>(Send(host, client, build));
+            Assert.Equal(upgrade, offer.Upgrade);
+            if (old is not null)
+            {
+                Assert.True(offer.ArrivalSeconds > 0);
+                Assert.Equal(1500, Assert.Single(offer.Loads).Amount);
+                Assert.Equal("Stone", Assert.Single(offer.Loads).Good, ignoreCase: true);
+                Assert.Equal(BuildingState.Active, old.State);
+                Assert.Empty(game.PendingBuildings(civ.Id));
+            }
             Assert.Null(Send(host, client, new PlayCommandMessage(2, PlayCommandKind.SendBuildingSupplies, offer.Id, 0, 0, false)));
             host.RunTicks(10, viewEvery: 0);
-            Assert.Single(game.PendingBuildings(civ.Id));
+            Assert.Equal(old?.Id ?? -1, Assert.Single(game.PendingBuildings(civ.Id)).Upgrade);
+            if (old is not null)
+            {
+                Assert.Equal(BuildingState.Active, old.State);
+                while (client.TryReceive(out _))
+                {
+                }
+
+                Assert.IsType<CommandRejectedMessage>(Send(host, client, build with { Sequence = 3 }));
+            }
+
             client.Send(new SaveGameRequestMessage(name));
             host.RunTicks(0);
             Assert.True(client.TryReceive(out IProtocolMessage? saved) && saved is SaveGameResultMessage { Saved: true });
@@ -198,13 +224,16 @@ public sealed class PlayBuildingSuppliesTests
             loaded.AutosaveOn = false;
             loaded.RunTicks(0);
             Assert.Equal(host.StateHash, loaded.StateHash);
-            Assert.Single(loaded.Game.PendingBuildings(civ.Id));
-            for (int i = 0; i < 2500 && loaded.Game.BuildingAt[cell] < 0; i++)
+            Assert.Equal(old?.Id ?? -1, Assert.Single(loaded.Game.PendingBuildings(civ.Id)).Upgrade);
+            int before = old?.Id ?? -1;
+            for (int i = 0; i < 2500 && loaded.Game.BuildingAt[cell] == before; i++)
             {
                 loaded.RunTicks(1, viewEvery: 0);
             }
 
-            Assert.True(loaded.Game.BuildingAt[cell] >= 0);
+            int after = loaded.Game.BuildingAt[cell];
+            Assert.True(after >= 0 && after != before);
+            Assert.Equal(upgrade ? hut.UpgradesTo : hut.Id, loaded.Game.Buildings[after].Type);
             Assert.Empty(loaded.Game.PendingBuildings(civ.Id));
         }
         finally

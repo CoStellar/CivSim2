@@ -198,6 +198,13 @@ public partial class PlayGame
         _patrolsButton = UiKit.Button("Patrols", () => OpenWindow("Units"), "Our patrols and units: stop one or all of them (P)");
         right.AddChild(_patrolsButton);
         right.AddChild(UiKit.Button("Routes", ToggleRoutes, "Show or hide all our routes, patrols and marches (G)"));
+        var upgrades = new Button
+        {
+            Text = "Upgrades", ToggleMode = true, ButtonPressed = _overlay?.ShowUpgrades ?? false,
+            FocusMode = Control.FocusModeEnum.None, TooltipText = "Highlight our buildings that can be upgraded with local materials.",
+        };
+        upgrades.Toggled += show => _overlay?.SetUpgradeMarks(show);
+        right.AddChild(upgrades);
         right.AddChild(UiKit.Button("?", () => ShowHelp(!_help.Visible), "The keys, the font and the interface size (H)"));
         right.AddChild(UiKit.Button("Manual", () => ToggleManual(), "How to play: the goal, the eras, war and peace, every key (F1)"));
         right.AddChild(UiKit.Button("Tutorial", () => OpenWindow("Tutorial"), "First steps: what to do next, and the task list on screen (T)"));

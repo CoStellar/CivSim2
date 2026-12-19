@@ -63,9 +63,29 @@ public partial class PlayGame
 
         _buildingSuppliesDialog.Title = hasTrack ? "Track and construction" : "Construction supplies";
         _buildingSuppliesDialog.OkButtonText = hasTrack ? "Order track and building" : "Order building";
+        if (offer.Upgrade)
+        {
+            _buildingSuppliesDialog.Title = "Upgrade supplies";
+            _buildingSuppliesDialog.OkButtonText = "Order upgrade";
+        }
+
         string trackText = hasTrack ? $"\nTrack materials: {offer.TrackCost}" : "";
         string supplyText = loads.Length > 0 ? $"\n\nShip up to:\n{loads}" : "";
         string when = hasTrack ? "Construction starts when the track and materials are ready." : "Construction starts when the materials arrive.";
+        if (offer.Upgrade)
+        {
+            when = "Work continues in the old building until rebuilding starts.";
+            if (loads.Length == 0)
+            {
+                supplyText = "\n\nThe required materials are already on their way.";
+            }
+
+            if (offer.ArrivalSeconds > 0)
+            {
+                supplyText += $"\nEstimated delivery: {offer.ArrivalSeconds / 60}:{offer.ArrivalSeconds % 60:00} game time.";
+            }
+        }
+
         _buildingSuppliesDialog.DialogText = $"{offer.Building} for {offer.Destination}{trackText}{supplyText}\n\n{when}";
         if (!_buildingSuppliesDialog.Visible)
         {

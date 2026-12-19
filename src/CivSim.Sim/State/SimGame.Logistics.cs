@@ -184,25 +184,29 @@ public sealed partial class SimGame
     // A carrier unit leaves a settlement with goods from its store; its people stop working until they are back.
     // Goods between settlements go in caravans once the civilization has the wheel, horseback riding and the horses a caravan takes;
     // before that porters carry them (decision of 2026-11-18). The horses come back with the caravan.
+    private int SettlementCarrierKind(Civ civ, Settlement home, long cargoHorses)
+    {
+        UnitType caravan = Content.Units[Content.Caravans];
+        int horses = GoodId("horses");
+        long available = horses < 0 ? 0 : home.Stock[horses] - cargoHorses;
+        return Knows(civ, caravan) && (caravan.HorsesPerCaravan == 0 || available >= caravan.HorsesPerCaravan)
+            ? Content.Caravans : Content.Porters;
+    }
+
     private Unit NewCarrier(Civ civ, int kind, Settlement home, int fromCell, long[] goods, int percent, bool carryFullLoad = false)
     {
         long horses = 0;
         if (kind == Content.Caravans)
         {
-            UnitType caravan = Content.Units[Content.Caravans];
             int h = GoodId("horses");
-            long availableHorses = h < 0 ? 0 : home.Stock[h] - (carryFullLoad ? goods[h] : 0);
-            if (Knows(civ, caravan) && (caravan.HorsesPerCaravan == 0 || availableHorses >= caravan.HorsesPerCaravan))
+            kind = SettlementCarrierKind(civ, home, carryFullLoad && h >= 0 ? goods[h] : 0);
+            if (kind == Content.Caravans)
             {
-                horses = caravan.HorsesPerCaravan;
+                horses = Content.Units[kind].HorsesPerCaravan;
                 if (h >= 0)
                 {
                     home.Stock[h] -= horses;
                 }
-            }
-            else
-            {
-                kind = Content.Porters;
             }
         }
 

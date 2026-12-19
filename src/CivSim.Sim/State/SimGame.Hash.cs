@@ -37,6 +37,11 @@ public sealed partial class SimGame
                 }
             }
 
+            if (order.Upgrade >= 0)
+            {
+                Add(order.Upgrade);
+            }
+
             Add(-1);
         }
         for (int i = 0; i < Routes.Count; i++)
