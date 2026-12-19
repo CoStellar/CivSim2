@@ -1024,6 +1024,7 @@ public sealed partial class PlayHost : IDisposable
         PlayCommandKind.AnswerBarter => new AnswerBarterCommand(civ, m.A, m.Flag),
         PlayCommandKind.SendCaravan => new SendCaravanCommand(civ, m.A, m.B, m.Col, m.C * SimContent.One),
         PlayCommandKind.Route => new RouteCommand(civ, m.A, m.B, m.Col, m.C * SimContent.One, Cells(m.Cells), m.Row * SimContent.One, m.D * SimContent.One),
+        PlayCommandKind.SupportGrowth => new SupportGrowthCommand(civ, m.A),
         PlayCommandKind.FoodSupplyRoute => new FoodSupplyRouteCommand(civ, m.A, m.B),
         PlayCommandKind.EndRoute => new EndRouteCommand(civ, m.A),
         PlayCommandKind.BringMaterials => new BringMaterialsCommand(civ, m.A),
@@ -1415,7 +1416,7 @@ public sealed partial class PlayHost : IDisposable
         HashCode.Combine(b.ProgressPermille, b.YieldPercent, b.Missing, b.Porters, b.Remembered, b.Slots, HashCode.Combine(b.Focus is null ? 0 : string.Join(",", b.Focus).GetHashCode(StringComparison.Ordinal), b.UpgradeBlocked, b.UpgradeCost)));
 
     private static int Sig(PlaySettlementView s) => HashCode.Combine(HashCode.Combine(s.Civ, s.Name, s.Level, s.People, s.Housing, s.Idle, s.Besieged, HashCode.Combine(s.DefensePercent, s.Guard, s.FallenToUs, s.Fighters)),
-        HashCode.Combine(Arr(s.Stock), Arr(s.Capacity), Arr(s.Rate), s.Remembered, s.Col, s.Row, HashCode.Combine(s.Gathering, Arr(s.Richness), s.WorkPermille, s.HealPerMinute, s.RationUnits, s.RationFood, s.RationShort, HashCode.Combine(s.RationDead, s.HungryPeople, s.HungryWorkers))));
+        HashCode.Combine(Arr(s.Stock), Arr(s.Capacity), Arr(s.Rate), s.Remembered, s.Col, s.Row, HashCode.Combine(s.Gathering, Arr(s.Richness), s.WorkPermille, s.HealPerMinute, s.RationUnits, s.RationFood, s.RationShort, HashCode.Combine(s.RationDead, s.HungryPeople, s.HungryWorkers, s.GrowthSupport))));
 
     private static int Sig(PlayUnitView u) => HashCode.Combine(HashCode.Combine(u.Kind, u.Civ, u.Col, u.Row, u.People, u.State, u.Hidden, u.ToCol),
         HashCode.Combine(u.ToRow, u.Fighting, u.Cargo, Arr(u.Path), Arr(u.Patrol), u.Attack, u.Carrier, HashCode.Combine(u.Injured, u.Aboard, u.Hunger, u.Home, Arr(u.LastPatrol), Arr(u.Found), HashCode.Combine(u.Weapon, u.Armour, u.Stance, u.LastLoss, Arr(u.Guard), u.Size, Arr(u.Struck), u.Charging))));
@@ -1645,7 +1646,7 @@ public sealed partial class PlayHost : IDisposable
                 RationShort: own ? s.RationShort : 0, RationDead: own ? s.RationDead : 0,
                 HungryPeople: own ? s.HungryPeople : 0, HungryWorkers: own ? s.HungryWorkers : 0,
                 Guard: s.Guard, GuardMax: own ? _game.GuardMax(s) : 0, FallenToUs: civId >= 0 && s.FallenTo == civId, Fighters: s.Besieged ? s.Fighters : 0,
-                FoodBalance: own ? _game.FoodBalance(civ, s) : null));
+                FoodBalance: own ? _game.FoodBalance(civ, s) : null, GrowthSupport: own ? GrowthSupportOf(s) : null));
         }
 
         if (!_game.Picking)
@@ -1998,6 +1999,19 @@ public sealed partial class PlayHost : IDisposable
         }
 
         return new PlaySummaryMessage(civs, mine, best, SiteScores.Criteria, criteria);
+    }
+
+    private PlayGrowthSupportView? GrowthSupportOf(Settlement settlement)
+    {
+        GrowthSupportRules rules = _game.Content.GrowthSupport;
+        if (rules.DurationTicks <= 0)
+        {
+            return null;
+        }
+
+        (long cost, string? blocked) = _game.GrowthSupportQuote(settlement);
+        return new PlayGrowthSupportView(cost, rules.DurationTicks / SimContent.TicksPerSecond, rules.BonusPercent,
+            settlement.GrowthSupportUntil > _game.Ticks ? settlement.GrowthSupportUntil : 0, blocked);
     }
 
     private List<PlayRouteView> RoutesOf(int civ)

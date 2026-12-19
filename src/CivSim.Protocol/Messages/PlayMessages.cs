@@ -216,7 +216,17 @@ public sealed record PlaySettlementView(
     [property: Key(27)] int GuardMax = 0,
     [property: Key(28)] bool FallenToUs = false,
     [property: Key(29)] int Fighters = 0,
-    [property: Key(30)] string? FoodBalance = null);
+    [property: Key(30)] string? FoodBalance = null,
+    [property: Key(31)] PlayGrowthSupportView? GrowthSupport = null);
+
+/// <summary>Cost, duration, current expiry and blockers for paid growth support in an owned settlement.</summary>
+[MessagePackObject]
+public sealed record PlayGrowthSupportView(
+    [property: Key(0)] long FoodCost,
+    [property: Key(1)] int Seconds,
+    [property: Key(2)] int BonusPercent,
+    [property: Key(3)] long UntilTick,
+    [property: Key(4)] string? Blocked);
 
 /// <summary>A standing caravan route of the player.</summary>
 [MessagePackObject]
@@ -551,6 +561,9 @@ public enum PlayCommandKind
 
     /// <summary>A regular food supply route from settlement <c>A</c> to settlement <c>B</c>.</summary>
     FoodSupplyRoute = 50,
+
+    /// <summary>Spend food to support population growth in settlement <c>A</c>.</summary>
+    SupportGrowth = 51,
 }
 
 /// <summary>Client → server: a command of the new game. Refusals come back as <see cref="CommandRejectedMessage"/>.</summary>

@@ -101,6 +101,10 @@ public sealed partial class SimGame
             Add(s.Level);
             Add(s.People);
             Add(s.GrowthRemainder);
+            if (s.GrowthSupportUntil > Ticks)
+            {
+                Add(s.GrowthSupportUntil);
+            }
             Add(s.Cells.Count);
             Add(s.Gathering ? 1 : 0);
             Add(s.Guard);

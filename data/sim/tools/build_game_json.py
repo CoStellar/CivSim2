@@ -528,6 +528,8 @@ json.dump(d,open(p,'w'),indent=2,ensure_ascii=False); open(p,'a').write('\n')
 # Tests 2026-11-23 (P4): civilizations grow 10% a minute (was 8): the neolithic took 20 minutes with too few hands.
 d=json.load(open(p))
 d["growth"]["growthPercentPerMinute"]=10
+# Growth support spends a ration from surplus stores for a temporary population bonus.
+d["growth"]["support"]={"durationSeconds":180,"bonusPercent":50,"costRations":1,"reserveRations":2}
 json.dump(d,open(p,'w'),indent=2,ensure_ascii=False); open(p,'a').write('\n')
 
 # P5 (Patryk, 2026-11-24, tests round): after a white peace neither side may start a new war on the other for a while.

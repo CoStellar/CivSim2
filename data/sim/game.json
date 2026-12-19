@@ -174,7 +174,13 @@
     "growthPercentPerMinute": 10,
     "minGrowthPerMinute": 1,
     "starvePercentPerMinute": 12,
-    "stopBelowRations": 2
+    "stopBelowRations": 2,
+    "support": {
+      "durationSeconds": 180,
+      "bonusPercent": 50,
+      "costRations": 1,
+      "reserveRations": 2
+    }
   },
   "resumeCostPercent": 15,
   "settlementLevels": [

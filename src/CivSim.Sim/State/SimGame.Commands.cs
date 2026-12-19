@@ -101,6 +101,7 @@ public sealed partial class SimGame
             SendCaravanCommand c => SendCaravan(civ, c.From, c.To, c.Good, c.Amount),
             SupplyUnitCommand c => SupplyUnit(civ, c.From, c.Unit, c.Amount),
             RouteCommand c => AddRoute(civ, c.From, c.To, c.Good, c.Amount, c.Path, c.KeepAtSource, c.UntilTargetHas),
+            SupportGrowthCommand c => SupportGrowth(civ, c.Settlement),
             FoodSupplyRouteCommand c => AddRoute(civ, c.From, c.To, Content.Food, SimContent.One, foodSupply: true),
             BringMaterialsCommand c => BringMaterials(civ, c.Building),
             EndRouteCommand c => EndRoute(civ, c.Route),

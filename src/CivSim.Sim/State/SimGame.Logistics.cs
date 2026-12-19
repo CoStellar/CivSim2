@@ -739,8 +739,8 @@ public sealed partial class SimGame
         }
 
         int food = Content.Food;
-        long sourceRation = source.Eating * Content.Rations.EveryTicks / SimContent.TicksPerMinute;
-        long targetRation = target.Eating * Content.Rations.EveryTicks / SimContent.TicksPerMinute;
+        long sourceRation = RationFood(source);
+        long targetRation = RationFood(target);
         long spare = source.Stock[food] - (sourceRation * Content.Rations.SupplyReserveRations);
         long targetStock = Math.Min(target.Capacity[food], targetRation * Content.Rations.SupplyTargetRations);
         long missing = targetStock - target.Stock[food];

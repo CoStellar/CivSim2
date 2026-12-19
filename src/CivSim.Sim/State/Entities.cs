@@ -148,6 +148,9 @@ public sealed class Settlement
     /// <summary>Part of a person toward the next birth or death, in hundredths × ticks.</summary>
     public long GrowthRemainder { get; set; }
 
+    /// <summary>Tick when paid growth support ends (zero if never started or cancelled).</summary>
+    public long GrowthSupportUntil { get; set; }
+
     /// <summary>Housing (level plus houses), recomputed with the economy.</summary>
     public int Housing { get; set; }
 

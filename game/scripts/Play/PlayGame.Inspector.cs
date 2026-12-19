@@ -182,6 +182,11 @@ public partial class PlayGame
             }
         }
 
+        if (s.GrowthSupport is { } support)
+        {
+            GrowthSupportItems(v, s.Id, support, items);
+        }
+
         SupplyItems(v, c, s, items);
 
         if (s.Stock is { } stock && s.Capacity is { } cap)
@@ -272,6 +277,27 @@ public partial class PlayGame
                     v.Settlements.Any(other => other.Civ == v.Civ && other.Id != here && other.Stock is not null)),
                 new ActItem("Ask for goods...", () => OpenCaravans(here, ask: true), "Choose which of our settlements sends which good here, and how much."),
             ]));
+        }
+    }
+
+    private void GrowthSupportItems(PlayViewMessage view, int settlement, PlayGrowthSupportView support, List<UiItem> items)
+    {
+        if (support.UntilTick > view.Tick)
+        {
+            long seconds = (support.UntilTick - view.Tick + 9) / 10;
+            items.Add(new LineItem(support.Blocked is { } reason
+                ? $"Growth support paused · {seconds / 60}:{seconds % 60:00} left. {reason}"
+                : $"Growth support +{support.BonusPercent}% · {seconds / 60}:{seconds % 60:00} left.", UiKit.Good, 14));
+            return;
+        }
+
+        string cost = UiKit.Num(support.FoodCost);
+        items.Add(new ActItem($"Support growth · {cost} food", () => _session?.Play(PlayCommandKind.SupportGrowth, settlement),
+            $"Pay once for +{support.BonusPercent}% growth for {support.Seconds / 60}:{support.Seconds % 60:00}. The bonus pauses if food or housing runs short.",
+            support.Blocked is null));
+        if (support.Blocked is { } blocked)
+        {
+            items.Add(new LineItem(blocked, UiKit.Muted, 13));
         }
     }
 
