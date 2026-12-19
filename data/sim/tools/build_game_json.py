@@ -328,8 +328,8 @@ d['comment'] = d['comment'].replace("Food: every person eats foodPerPersonPerMin
 # Rations (Patryk, 2026-11-19): no running cost of units, as in RTS games. Every minute each settlement feeds all its people:
 # its residents and the units that come from it. Short of food, the idle go hungry first, then the workers, the units last;
 # a second missed ration in a row kills some of the hungry.
-d["rations"]={"comment":"Every everySeconds a settlement feeds everyone it has: its residents and its units (soldiers, scouts, carriers, settlers on the way), each eating food.foodPerPersonPerMinute for the time since the last ration. Short of food, its units are fed first (fighting ones first), then its workers, then the people without a job: those go hungry first. Hungry people work, gather, fight and walk at hungryPercent. Missed again at the next ration: starvingPercent, and starveLosePercent of the hungry (at least 1) die then and at every further missed ration. One full ration ends it.",
-  "everySeconds":60,"hungryPercent":75,"starvingPercent":50,"starveLosePercent":20}
+d["rations"]={"comment":"Every everySeconds a settlement feeds everyone it has: its residents and its units (soldiers, scouts, carriers, settlers on the way), each eating food.foodPerPersonPerMinute for the time since the last ration. Short of food, its units are fed first (fighting ones first), then its workers, then the people without a job: those go hungry first. Hungry people work, gather, fight and walk at hungryPercent. Missed again at the next ration: starvingPercent, and starveLosePercent of the hungry (at least 1) die then and at every further missed ration. One full ration ends it. Food supply routes keep supplyReserveRations at the source and aim for supplyTargetRations at the destination.",
+  "everySeconds":60,"hungryPercent":75,"starvingPercent":50,"starveLosePercent":20,"supplyReserveRations":2,"supplyTargetRations":3}
 # Trees (Patryk, 2026-11-18 19:35: too little wood, too few trees): forests are full of trees; on open land groves grow in
 # clumps, groveChance percent of each biome's hexes. Woodcutters work groves too (at groveWoodPercent), gatherers pick up
 # their wood the same.
@@ -528,6 +528,8 @@ json.dump(d,open(p,'w'),indent=2,ensure_ascii=False); open(p,'a').write('\n')
 # Tests 2026-11-23 (P4): civilizations grow 10% a minute (was 8): the neolithic took 20 minutes with too few hands.
 d=json.load(open(p))
 d["growth"]["growthPercentPerMinute"]=10
+# Growth support spends a ration from surplus stores for a temporary population bonus.
+d["growth"]["support"]={"durationSeconds":180,"bonusPercent":50,"costRations":1,"reserveRations":2}
 json.dump(d,open(p,'w'),indent=2,ensure_ascii=False); open(p,'a').write('\n')
 
 # P5 (Patryk, 2026-11-24, tests round): after a white peace neither side may start a new war on the other for a while.

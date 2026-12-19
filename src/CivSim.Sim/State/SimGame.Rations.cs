@@ -51,8 +51,10 @@ public sealed partial class SimGame
             }
         }
 
-        return (units, people, s.Eating * Content.Rations.EveryTicks / SimContent.TicksPerMinute);
+        return (units, people, RationFood(s));
     }
+
+    private long RationFood(Settlement settlement) => settlement.Eating * Content.Rations.EveryTicks / SimContent.TicksPerMinute;
 
     /// <summary>Strength and speed of a unit in percent: lower when it is hungry or starving.</summary>
     public int FedPercent(Unit u)

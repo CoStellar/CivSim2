@@ -53,7 +53,9 @@ public sealed partial class SimGame
         string? refused = command switch
         {
             PickStartCommand c => PickStart(civ, c.Cell),
-            BuildCommand c => Build(civ, c.Cell, c.Type),
+            BuildCommand c => _buildingOrders.Any(b => b.Civ == civ.Id && b.Cell == c.Cell && b.Type == c.Type)
+                ? "This building is already ordered." : Build(civ, c.Cell, c.Type),
+            SendBuildingSuppliesCommand c => SendBuildingSupplies(civ, c),
             PauseConstructionCommand c => PauseConstruction(civ, c.Building, c.Pause),
             StopBuildingCommand c => StopBuilding(civ, c.Building, c.Stop),
             PriorityCommand c => WithOwn(civ, c.Building, b =>
@@ -99,6 +101,8 @@ public sealed partial class SimGame
             SendCaravanCommand c => SendCaravan(civ, c.From, c.To, c.Good, c.Amount),
             SupplyUnitCommand c => SupplyUnit(civ, c.From, c.Unit, c.Amount),
             RouteCommand c => AddRoute(civ, c.From, c.To, c.Good, c.Amount, c.Path, c.KeepAtSource, c.UntilTargetHas),
+            SupportGrowthCommand c => SupportGrowth(civ, c.Settlement),
+            FoodSupplyRouteCommand c => AddRoute(civ, c.From, c.To, Content.Food, SimContent.One, foodSupply: true),
             BringMaterialsCommand c => BringMaterials(civ, c.Building),
             EndRouteCommand c => EndRoute(civ, c.Route),
             DeclareWarCommand c => DeclareWar(civ, c.Other, surprise: false),
@@ -178,6 +182,21 @@ public sealed partial class SimGame
                 : $"Build on our own land, or beside a road of ours that leads from a settlement's centre (at most {Content.BuildAlongHexes} hexes from it).";
         }
 
+        if (CannotPlaceBuilding(civ, cell, type, home) is string blocked)
+        {
+            return blocked;
+        }
+
+        if (checkPrice && !CanAfford(Settlements[home].Stock, type.Price, 100))
+        {
+            return $"Not enough goods in {Settlements[home].Name}: {type.Name} costs {PriceText(type.Price)}.";
+        }
+
+        return null;
+    }
+
+    private string? CannotPlaceBuilding(Civ civ, int cell, BuildingType type, int home)
+    {
         if (Settlements[home].Center == cell)
         {
             return "The settlement's centre fills this hex.";
@@ -192,11 +211,6 @@ public sealed partial class SimGame
         if (!TerrainAllows(cell, type, civ))
         {
             return $"{type.Name} needs {Needs(type)}.";
-        }
-
-        if (checkPrice && !CanAfford(Settlements[home].Stock, type.Price, 100))
-        {
-            return $"Not enough goods in {Settlements[home].Name}: {type.Name} costs {PriceText(type.Price)}.";
         }
 
         return null;
@@ -443,14 +457,9 @@ public sealed partial class SimGame
             return why;
         }
 
-        if (HomeOf(civ, cell) is int bs and >= 0 && Settlements[bs].Besieged && Array.IndexOf(t.Groups, "road") < 0)
+        if (CannotStartBuilding(civ, cell, t) is string blocked)
         {
-            return $"{Settlements[bs].Name} is under siege: nothing new is built there.";
-        }
-
-        if (HomeOf(civ, cell) is int hs and >= 0 && HomesFull(Settlements[hs], t) is string full)
-        {
-            return full;
+            return blocked;
         }
 
         Place(civ, cell, t, SlotsFor(cell, t.Size), null);
@@ -466,6 +475,20 @@ public sealed partial class SimGame
         }
 
         return null;
+    }
+
+    private string? CannotStartBuilding(Civ civ, int cell, BuildingType type)
+    {
+        int home = HomeOf(civ, cell);
+        if (home < 0)
+        {
+            return null;
+        }
+
+        Settlement settlement = Settlements[home];
+        return settlement.Besieged && Array.IndexOf(type.Groups, "road") < 0
+            ? $"{settlement.Name} is under siege: nothing new is built there."
+            : HomesFull(settlement, type);
     }
 
     // A new construction on the hex, in the given places. Credit: materials already at the site (an upgrade's old building).

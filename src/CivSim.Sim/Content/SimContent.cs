@@ -558,7 +558,10 @@ public sealed record StartPhaseRules(int PickTicks, int BlockRadius, int BlockFu
 }
 
 /// <summary>Rations: every <paramref name="EveryTicks"/> a settlement feeds all its people, residents and units (Patryk, 2026-11-19).</summary>
-public sealed record RationRules(int EveryTicks, int HungryPercent, int StarvingPercent, int StarveLosePercent);
+public sealed record RationRules(int EveryTicks, int HungryPercent, int StarvingPercent, int StarveLosePercent, int SupplyReserveRations = 2, int SupplyTargetRations = 3);
+
+/// <summary>Temporary population growth bought with a share of the settlement's rations.</summary>
+public sealed record GrowthSupportRules(int DurationTicks, int BonusPercent, int CostRations, int ReserveRations);
 
 /// <summary>A building type from <c>data/sim/game.json</c>. Amounts in hundredths; rates per worker per minute.</summary>
 public sealed class BuildingType
@@ -823,6 +826,9 @@ public sealed class SimContent
 
     /// <summary>Growth percent of people per minute.</summary>
     public int GrowthPercentPerMinute { get; init; }
+
+    /// <summary>Cost, duration and bonus of a player-funded growth programme.</summary>
+    public GrowthSupportRules GrowthSupport { get; init; } = new(0, 0, 1, 2);
 
     /// <summary>Least growth per minute (people).</summary>
     public int MinGrowthPerMinute { get; init; }
@@ -1918,13 +1924,22 @@ public sealed class SimContent
             InjuredPercent = root.Prop("war").TryProp("injuredPercent", out JsonElement inj) ? inj.GetInt32() : 0,
             RiversFreeEra = root.TryProp("rivers", out JsonElement rv) ? eras.FindIndex(e => e.Key == rv.Prop("freeFromEra").GetString()) is int rfe && rfe >= 0 ? rfe : int.MaxValue : int.MaxValue,
             GrowthPercentPerMinute = growth.Prop("growthPercentPerMinute").GetInt32(),
+            GrowthSupport = growth.TryProp("support", out JsonElement growthSupport)
+                ? new GrowthSupportRules(
+                    Math.Clamp(growthSupport.Prop("durationSeconds").GetInt32(), 0, int.MaxValue / TicksPerSecond) * TicksPerSecond,
+                    Math.Clamp(growthSupport.Prop("bonusPercent").GetInt32(), 1, 100),
+                    Math.Clamp(growthSupport.Prop("costRations").GetInt32(), 1, 10),
+                    Math.Clamp(growthSupport.Prop("reserveRations").GetInt32(), 1, 10))
+                : new GrowthSupportRules(0, 0, 1, 2),
             MinGrowthPerMinute = growth.Prop("minGrowthPerMinute").GetInt32(),
             GrowthStopRations = growth.TryProp("stopBelowRations", out JsonElement sbr) ? sbr.GetInt32() : 2,
             StarvePercentPerMinute = growth.Prop("starvePercentPerMinute").GetInt32(),
             ResumeCostPercent = root.Prop("resumeCostPercent").GetInt32(),
             Rations = root.TryProp("rations", out JsonElement ra)
                 ? new RationRules(ra.Prop("everySeconds").GetInt32() * TicksPerSecond, ra.Prop("hungryPercent").GetInt32(),
-                    ra.Prop("starvingPercent").GetInt32(), ra.Prop("starveLosePercent").GetInt32())
+                    ra.Prop("starvingPercent").GetInt32(), ra.Prop("starveLosePercent").GetInt32(),
+                    ra.TryProp("supplyReserveRations", out JsonElement reserve) ? Math.Max(1, reserve.GetInt32()) : 2,
+                    ra.TryProp("supplyTargetRations", out JsonElement target) ? Math.Max(1, target.GetInt32()) : 3)
                 : new RationRules(600, 75, 50, 20),
             EraAdvanceTechs = root.TryProp("eraAdvanceTechs", out JsonElement eat) ? eat.GetInt32() : 5,
             StartDeposits = root.TryProp("startDeposits", out JsonElement sd)

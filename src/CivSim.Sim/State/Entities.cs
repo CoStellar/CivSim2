@@ -148,6 +148,9 @@ public sealed class Settlement
     /// <summary>Part of a person toward the next birth or death, in hundredths × ticks.</summary>
     public long GrowthRemainder { get; set; }
 
+    /// <summary>Tick when paid growth support ends (zero if never started or cancelled).</summary>
+    public long GrowthSupportUntil { get; set; }
+
     /// <summary>Housing (level plus houses), recomputed with the economy.</summary>
     public int Housing { get; set; }
 
@@ -704,6 +707,9 @@ public sealed class TradeRoute
 
     /// <summary>Trips leave while the target has less than this, hundredths (0 = no limit).</summary>
     public long UntilTargetHas { get; init; }
+
+    /// <summary>The route uses each settlement's current food needs instead of fixed amounts.</summary>
+    public bool FoodSupply { get; init; }
 
     /// <summary>Caravan on the road (−1 = none).</summary>
     public int Caravan { get; set; } = -1;

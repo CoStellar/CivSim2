@@ -559,6 +559,7 @@ public sealed partial class SimGame
         loser.Settlements.Remove(s.Id);
         winner.Settlements.Add(s.Id);
         s.Civ = winner.Id;
+        s.GrowthSupportUntil = 0;
         AdoptWorks(s, loser.Id);
         s.Wounds = 0;
         s.Guard = 0; // the garrison of the old owner is gone

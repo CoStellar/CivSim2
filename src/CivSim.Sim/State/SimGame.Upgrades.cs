@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using CivSim.Sim.Content;
 
 namespace CivSim.Sim.State;
@@ -12,6 +13,25 @@ public sealed partial class SimGame
 {
     /// <summary>Why building <paramref name="b"/> cannot be upgraded now (null = it can), and what it would become.</summary>
     public string? CannotUpgrade(Civ civ, Building b, out BuildingType? to)
+        => CannotUpgrade(civ, b, out to, out _);
+
+    /// <summary>Also tells whether the only missing prerequisite is local materials.</summary>
+    public string? CannotUpgrade(Civ civ, Building b, out BuildingType? to, out bool needsSupplies)
+    {
+        needsSupplies = false;
+        string? blocked = CannotPrepareUpgrade(civ, b, out to);
+        if (blocked is not null)
+        {
+            return blocked;
+        }
+
+        Settlement home = Settlements[b.Settlement];
+        long[] rest = UpgradeRest(Content.Buildings[b.Type], to!);
+        needsSupplies = !CanAfford(home.Stock, rest, 100);
+        return needsSupplies ? $"Not enough goods in {home.Name}: the upgrade costs {PriceText(rest)}." : null;
+    }
+
+    private string? CannotPrepareUpgrade(Civ civ, Building b, out BuildingType? to)
     {
         ArgumentNullException.ThrowIfNull(civ);
         ArgumentNullException.ThrowIfNull(b);
@@ -45,8 +65,7 @@ public sealed partial class SimGame
             return $"{to.Name} needs {Needs(to)}.";
         }
 
-        long[] rest = UpgradeRest(from, to);
-        return CanAfford(Settlements[b.Settlement].Stock, rest, 100) ? null : $"Not enough goods in {Settlements[b.Settlement].Name}: the upgrade costs {PriceText(rest)}.";
+        return null;
     }
 
     /// <summary>What the upgrade of <paramref name="from"/> to <paramref name="to"/> still costs after the credit.</summary>
@@ -102,6 +121,11 @@ public sealed partial class SimGame
         if ((uint)id >= (uint)Buildings.Count)
         {
             return "Unknown building.";
+        }
+
+        if (_buildingOrders.Any(order => order.Upgrade == id))
+        {
+            return "This upgrade is already ordered.";
         }
 
         Building old = Buildings[id];

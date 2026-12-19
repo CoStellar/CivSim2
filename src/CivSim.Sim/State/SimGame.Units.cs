@@ -396,10 +396,14 @@ public sealed partial class SimGame
 
     private int StepTicks(Unit u, int cell)
     {
-        UnitType t = Content.Units[u.Kind];
-        int per = u.Hidden ? t.HiddenTicksPerHex : t.TicksPerHex;
+        return StepTicks(Civs[u.Civ], Content.Units[u.Kind], cell, u.Hidden, VetSpeed(u), FedPercent(u));
+    }
+
+    private int StepTicks(Civ civ, UnitType t, int cell, bool hidden = false, int veteranSpeed = 0, int fed = 100)
+    {
+        int per = hidden ? t.HiddenTicksPerHex : t.TicksPerHex;
         int cost = t.Naval ? 100 : CellCost(cell);
-        int speed = (100 + Bonus(Civs[u.Civ], EffectKind.Speed, t.Key, t.Groups) + VetSpeed(u)) * FedPercent(u) / 100;
+        int speed = (100 + Bonus(civ, EffectKind.Speed, t.Key, t.Groups) + veteranSpeed) * fed / 100;
         return Math.Max(1, per * Math.Max(50, cost) / speed);
     }
 

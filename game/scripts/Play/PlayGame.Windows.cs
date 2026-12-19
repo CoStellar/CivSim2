@@ -59,6 +59,7 @@ public partial class PlayGame
             "Tutorial" => "Tutorial",
             "Civilization" => "Our civilization",
             "Caravans" => "Caravans: goods between our settlements",
+            "Food supply" => "Food supply",
             _ => "Summary",
         };
         var items = new List<UiItem>();
@@ -87,6 +88,9 @@ public partial class PlayGame
                 break;
             case "Caravans":
                 CaravanWindowItems(v, c, items);
+                break;
+            case "Food supply":
+                FoodSupplyItems(v, c, items);
                 break;
             default:
                 SummaryItems(v, items);
